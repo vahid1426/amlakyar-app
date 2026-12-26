@@ -1,0 +1,12 @@
+{
+  "name": "املاک‌یار — مدیریت دفتر املاک",
+  "short_name": "املاک‌یار",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f6",
+  "theme_color": "#0e7a6f"
+}
