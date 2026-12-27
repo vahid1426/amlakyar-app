@@ -431,7 +431,9 @@
         try {
           S.importDB(JSON.parse(reader.result));
           UI.toast('پشتیبان بازیابی شد', 'ok');
-          render();
+          if (!S.hasAccounts()) showAuth('setup');
+          else if (!S.me()) showAuth('login');
+          else render();
         } catch (e) {
           UI.toast('فایل پشتیبان معتبر نیست', 'err');
         }
@@ -611,19 +613,19 @@
       case 'export-db': exportDB(); break;
       case 'import-db': importDB(); break;
       case 'reset-demo':
-        UI.confirm('داده‌های فعلی با داده‌های نمونه جایگزین شود؟', function () {
+        UI.confirm('داده‌های فعلی با داده‌های نمونه جایگزین شود؟ (کاربران هم پاک می‌شوند و باید حساب مدیر را دوباره بسازید)', function () {
           S.resetDemo();
           UI.toast('داده‌های نمونه بازنشانی شد', 'ok');
-          go('/dashboard');
-          render();
+          S.logout();
+          showAuth('setup');
         });
         break;
       case 'clear-db':
-        UI.confirm('همه فایل‌ها، متقاضیان و قراردادها پاک شود؟', function () {
+        UI.confirm('همه فایل‌ها، متقاضیان و قراردادها پاک شود؟ (کاربران هم پاک می‌شوند)', function () {
           S.clearAll();
           UI.toast('همه داده‌ها پاک شد', 'ok');
-          go('/dashboard');
-          render();
+          S.logout();
+          showAuth('setup');
         });
         break;
     }
