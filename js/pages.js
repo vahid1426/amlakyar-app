@@ -53,13 +53,32 @@
   function emptyBox(icon, text, actionHTML) {
     return '<div class="empty"><span class="big">' + icon + '</span>' + C.esc(text) + (actionHTML ? '<div class="mt">' + actionHTML + '</div>' : '') + '</div>';
   }
+  function accessItem(x) {
+    var names = sharedNames(x);
+    var txt = names.length ? names.join('، ') : 'فقط مدیر و مشاور مسئول';
+    return '<div class="item"><div class="k">دسترسی کاربران</div><div class="v">' + C.esc(txt) + '</div></div>';
+  }
   function backLink(hash, label) {
     return '<a class="btn btn-ghost btn-sm no-print" href="#' + hash + '">→ ' + C.esc(label) + '</a>';
   }
 
+  function userOptions(exceptId) {
+    return S.rawAll('agents').filter(function (a) {
+      return a.id !== exceptId && a.active !== false;
+    }).map(function (a) {
+      return { value: a.id, label: a.name + (a.role ? ' — ' + a.role : '') };
+    });
+  }
+  function sharedNames(x) {
+    return (x.sharedWith || []).map(function (id) {
+      var a = S.rawFind('agents', id);
+      return a ? a.name : '';
+    }).filter(Boolean);
+  }
+
   /* ---------- field schemas ---------- */
   function propertyFields() {
-    return [
+    var fields = [
       { name: 'deal', label: 'نوع معامله', type: 'select', options: S.DEALS, required: true },
       { name: 'type', label: 'نوع ملک', type: 'select', options: S.PROP_TYPES, required: true },
       { name: 'status', label: 'وضعیت فایل', type: 'select', options: S.PROP_STATUS },
@@ -83,10 +102,17 @@
       { name: 'features', label: 'امکانات', type: 'checks', options: S.FEATURES, wide: true },
       { name: 'note', label: 'توضیحات', type: 'textarea', wide: true, placeholder: 'نکات مهم ملک، شرایط مالک، وضعیت سند...' }
     ];
+    if (S.can('shareFiles')) {
+      fields.splice(fields.length - 1, 0, {
+        name: 'sharedWith', label: 'دسترسی کاربران', type: 'checks', options: userOptions((S.me() || {}).id),
+        wide: true, help: 'بهجز مدیر، فقط کاربرانی که انتخاب می‌کنید این فایل را می‌بینند.'
+      });
+    }
+    return fields;
   }
 
   function clientFields() {
-    return [
+    var fields = [
       { name: 'name', label: 'نام متقاضی', type: 'text', required: true },
       { name: 'phone', label: 'تلفن همراه', type: 'tel', placeholder: '۰۹۱۲۰۰۰۰۰۰۰' },
       { name: 'kind', label: 'نوع متقاضی', type: 'select', options: S.CLIENT_KINDS, required: true },
@@ -104,6 +130,13 @@
       { name: 'agentId', label: 'مشاور مسئول', type: 'select', options: agentOptions },
       { name: 'note', label: 'توضیحات', type: 'textarea', wide: true, placeholder: 'نیازها و نکات مهم مشتری' }
     ];
+    if (S.can('shareFiles')) {
+      fields.splice(fields.length - 1, 0, {
+        name: 'sharedWith', label: 'دسترسی کاربران', type: 'checks', options: userOptions((S.me() || {}).id),
+        wide: true, help: 'بهجز مدیر، فقط کاربرانی که انتخاب می‌کنید این متقاضی را می‌بینند.'
+      });
+    }
+    return fields;
   }
 
   function activityFields() {
@@ -153,9 +186,11 @@
   function agentFields() {
     return [
       { name: 'name', label: 'نام و نام خانوادگی', type: 'text', required: true },
+      { name: 'username', label: 'نام کاربری', type: 'text', placeholder: 'حروف انگلیسی، مثلاً amir', help: 'برای ورود به برنامه' },
+      { name: 'password', label: 'رمز عبور', type: 'password', placeholder: 'حداقل ۴ کاراکتر', help: 'در ویرایش، خالی بگذارید تا رمز فعلی بماند' },
       { name: 'phone', label: 'تلفن', type: 'tel' },
       { name: 'role', label: 'نقش', type: 'select', options: S.ROLES },
-      { name: 'active', label: 'فعال', type: 'check', checkLabel: 'مشاور فعال است' }
+      { name: 'active', label: 'فعال', type: 'check', checkLabel: 'کاربر فعال است' }
     ];
   }
 
@@ -379,6 +414,7 @@
       kv('نام مالک', C.esc(p.ownerName || '—')) +
       kv('تلفن مالک', p.ownerPhone ? '<a class="ltr" href="' + C.telLink(p.ownerPhone) + '">' + C.esc(p.ownerPhone) + '</a>' : '—') +
       kv('مشاور مسئول', C.esc(agentName(p.agentId))) +
+      accessItem(p) +
       kv('آخرین به‌روزرسانی', C.faDate(p.updatedAt || p.createdAt)) +
       '</div></div>';
 
@@ -520,6 +556,7 @@
       kv('نوع ملک', C.esc(c.propertyType || '')) +
       kv('حداقل متراژ', c.minArea ? C.toFa(c.minArea) + ' متر' : '') +
       kv('حداقل اتاق', c.rooms ? C.toFa(c.rooms) : '') +
+      accessItem(c) +
       kv('تاریخ ثبت', C.faDate(c.createdAt)) +
       '</div>' + (c.note ? '<p class="mt" style="margin-bottom:0;font-size:13.5px">' + C.esc(c.note) + '</p>' : '') + '</div>';
 
@@ -742,47 +779,55 @@
     return html;
   }
 
-  /* ---------- team ---------- */
+  /* ---------- users & team ---------- */
   function team() {
     var s = S.stats();
-    var html = '<div class="page-head"><div><h1 class="page-title">تیم و مشاوران</h1>' +
-      '<p>عملکرد مشاوران بر اساس فایل، متقاضی و قرارداد</p></div>' +
-      '<button class="btn btn-primary" data-act="new-agent">+ افزودن مشاور</button></div>';
+    var users = S.rawAll('agents');
+    var html = '<div class="page-head"><div><h1 class="page-title">کاربران و دسترسی‌ها</h1>' +
+      '<p>هر کاربر نام کاربری و رمز عبور خودش را دارد و فقط فایل‌های مجاز خودش را می‌بیند.</p></div>' +
+      '<button class="btn btn-primary" data-act="new-agent">+ کاربر جدید</button></div>';
 
     html += '<div class="kpis">' +
-      kpi('تعداد مشاوران', C.toFa(S.all('agents').length), 'نفر', '') +
-      kpi('فایل‌های فعال', C.toFa(s.activeProps), 'در کل دفتر', 'blue') +
-      kpi('قراردادهای ماه', C.toFa(s.monthContracts), 'قرارداد', 'alt') +
+      kpi('کاربران', C.toFa(users.length), 'حساب ثبت‌شده', '') +
+      kpi('آماده ورود', C.toFa(users.filter(function (u) { return u.active !== false && u.username && u.pass; }).length), 'با نام کاربری و رمز', 'blue') +
+      kpi('فایل‌های فعال', C.toFa(s.activeProps), 'در کل دفتر', 'alt') +
       kpi('کمیسیون ماه', C.shortMoney(s.monthCommission), 'تومان', 'red') +
       '</div>';
 
-    if (!s.agentStats.length) {
-      html += '<div class="card mt">' + emptyBox('👤', 'مشاوری ثبت نشده است', '<button class="btn btn-primary btn-sm" data-act="new-agent">افزودن مشاور</button>') + '</div>';
+    if (!users.length) {
+      html += '<div class="card mt">' + emptyBox('👤', 'کاربری ثبت نشده است', '<button class="btn btn-primary btn-sm" data-act="new-agent">افزودن کاربر</button>') + '</div>';
     } else {
       html += '<div class="mt">' + s.agentStats.map(function (st) {
         var a = st.agent;
+        var ready = a.username && a.pass;
         return '<div class="card">' +
           '<div class="card-head"><div><div class="row-title">' + C.esc(a.name) +
-          ' <span class="badge ' + (a.active === false ? 'archive' : 'active') + '">' + C.esc(a.role) + '</span></div>' +
-          '<div class="muted ltr" style="text-align:right">' + C.esc(a.phone || '') + '</div></div>' +
+          ' <span class="badge ' + (a.active === false ? 'archive' : 'active') + '">' + C.esc(a.role) + '</span>' +
+          (ready ? '' : ' <span class="badge reserve">بدون رمز</span>') + '</div>' +
+          '<div class="muted">' + (a.username ? 'نام کاربری: <span class="ltr">' + C.esc(a.username) + '</span>' : 'نام کاربری تعیین نشده') +
+          (a.phone ? ' • <span class="ltr">' + C.esc(a.phone) + '</span>' : '') + '</div></div>' +
           '<div class="btn-row no-print">' +
           '<button class="btn btn-ghost btn-sm" data-act="edit-agent" data-id="' + a.id + '">ویرایش</button>' +
-          '<button class="btn btn-danger btn-sm" data-act="delete-agent" data-id="' + a.id + '">حذف</button>' +
+          '<button class="btn btn-soft btn-sm" data-act="agent-password" data-id="' + a.id + '">' + (ready ? 'تغییر رمز' : 'تعیین رمز') + '</button>' +
+          (a.role === 'مدیر' ? '' : '<button class="btn btn-danger btn-sm" data-act="delete-agent" data-id="' + a.id + '">حذف</button>') +
           '</div></div>' +
           '<div class="kv">' +
           kv('فایل‌های ثبت‌شده', C.toFa(st.props)) +
+          kv('فایل‌های اشتراکی', C.toFa(rawSharedCount(a.id))) +
           kv('متقاضیان', C.toFa(st.clients)) +
           kv('قراردادها', C.toFa(st.contracts)) +
           kv('کمیسیون', C.shortMoney(st.commission) + ' تومان') +
           '</div>' +
-          '<div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:' +
-          (Math.max.apply(null, s.agentStats.map(function (x) { return x.commission; })) ?
-            Math.round((st.commission / Math.max.apply(null, s.agentStats.map(function (x) { return x.commission; }))) * 100) : 0) +
-          '%"></div></div>' +
           '</div>';
       }).join('') + '</div>';
     }
     return html;
+  }
+
+  function rawSharedCount(userId) {
+    return S.rawAll('properties').filter(function (p) {
+      return (p.sharedWith || []).indexOf(userId) !== -1;
+    }).length;
   }
 
   /* ---------- tools ---------- */
@@ -815,11 +860,27 @@
   function settings() {
     var o = S.db.office;
     var db = S.db;
+    var u = S.me() || {};
     var html = '<div class="page-head"><div><h1 class="page-title">تنظیمات</h1>' +
-      '<p>مشخصات دفتر، نرخ کمیسیون و پشتیبان‌گیری اطلاعات</p></div></div>';
+      '<p>حساب کاربری، مشخصات دفتر، نرخ کمیسیون و پشتیبان‌گیری اطلاعات</p></div></div>';
+
+    html += '<div class="card"><div class="card-head"><h3>حساب کاربری من</h3>' +
+      '<span class="badge active">' + C.esc(u.role || '') + '</span></div>' +
+      '<div class="kv">' +
+      kv('نام', C.esc(u.name || '')) +
+      kv('نام کاربری', '<span class="ltr">' + C.esc(u.username || '') + '</span>') +
+      '</div>' +
+      '<div class="btn-row no-print mt">' +
+      '<button class="btn btn-soft btn-sm" data-act="change-pass">تغییر رمز عبور</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="logout">خروج از حساب</button>' +
+      (S.can('manageUsers') ? '<a class="btn btn-ghost btn-sm" href="#/team">مدیریت کاربران</a>' : '') +
+      '</div>' +
+      '<p class="muted" style="margin-bottom:0">' + (S.isManager(u)
+        ? 'شما به همهٔ فایل‌ها و بخش‌های برنامه دسترسی دارید.'
+        : 'شما فقط فایل‌ها و متقاضیانی را می‌بینید که مشاور مسئول آن‌ها هستید یا برای شما به اشتراک گذاشته شده‌اند.') + '</p></div>';
 
     html += '<div class="card"><div class="card-head"><h3>مشخصات دفتر</h3>' +
-      '<button class="btn btn-soft btn-sm" data-act="edit-office">ویرایش</button></div>' +
+      (S.can('editOffice') ? '<button class="btn btn-soft btn-sm" data-act="edit-office">ویرایش</button>' : '') + '</div>' +
       '<div class="kv">' +
       kv('نام دفتر', C.esc(o.name)) +
       kv('عنوان', C.esc(o.agent || '—')) +
@@ -834,9 +895,9 @@
       '<p class="muted">اطلاعات این برنامه فقط روی همین مرورگر ذخیره می‌شود. برای اطمینان، فایل پشتیبان بگیرید.</p>' +
       '<div class="btn-row">' +
       '<button class="btn btn-primary btn-sm" data-act="export-db">دریافت فایل پشتیبان</button>' +
-      '<button class="btn btn-ghost btn-sm" data-act="import-db">بازیابی از فایل</button>' +
-      '<button class="btn btn-ghost btn-sm" data-act="reset-demo">بازنشانی داده‌های نمونه</button>' +
-      '<button class="btn btn-danger btn-sm" data-act="clear-db">پاک کردن همه داده‌ها</button>' +
+      (S.can('manageUsers') ? '<button class="btn btn-ghost btn-sm" data-act="import-db">بازیابی از فایل</button>' : '') +
+      (S.can('manageUsers') ? '<button class="btn btn-ghost btn-sm" data-act="reset-demo">بازنشانی داده‌های نمونه</button>' : '') +
+      (S.can('manageUsers') ? '<button class="btn btn-danger btn-sm" data-act="clear-db">پاک کردن همه داده‌ها</button>' : '') +
       '</div>' +
       '<p class="muted mt" style="margin-bottom:0">' + C.toFa(db.properties.length) + ' فایل، ' +
       C.toFa(db.clients.length) + ' متقاضی، ' + C.toFa(db.contracts.length) + ' قرارداد، ' +

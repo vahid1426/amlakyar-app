@@ -58,7 +58,7 @@
         city: 'تهران', district: '', address: '', area: 0, landArea: 0, rooms: 2,
         floor: 0, totalFloors: 0, year: 1395, document: 'تک برگ', direction: 'شمالی',
         price: 0, deposit: 0, rent: 0, ownerName: '', ownerPhone: '', agentId: 'a2',
-        features: [], note: '', images: [], createdAt: t, updatedAt: t
+        features: [], note: '', images: [], sharedWith: [], createdAt: t, updatedAt: t
       }, o);
     }
 
@@ -82,7 +82,7 @@
         id: C.uid('c'), code: '', name: '', phone: '', kind: 'خریدار', deal: 'خرید',
         budgetMin: 0, budgetMax: 0, depositMax: 0, rentMax: 0, districts: [],
         propertyType: '', minArea: 0, rooms: 0, status: 'جدید', source: 'دیوار',
-        agentId: 'a2', note: '', createdAt: t
+        agentId: 'a2', sharedWith: [], note: '', createdAt: t
       }, o);
     }
 
@@ -186,11 +186,105 @@
     return db;
   }
 
-  /* ---------- CRUD ---------- */
-  function all(coll) { return load()[coll] || []; }
-  function find(coll, id) {
-    var list = all(coll);
+  /* ---------- accounts & access ---------- */
+  var SESSION_KEY = 'amlakyar.session.v1';
+  var SCOPED = { properties: 1, clients: 1, contracts: 1, activities: 1 };
+
+  function rawAll(coll) { return load()[coll] || []; }
+  function rawFind(coll, id) {
+    var list = rawAll(coll);
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function sessionId() {
+    try { return localStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setSession(id) {
+    try {
+      if (id) localStorage.setItem(SESSION_KEY, id);
+      else localStorage.removeItem(SESSION_KEY);
+    } catch (e) { }
+  }
+  function me() {
+    var id = sessionId();
+    if (!id) return null;
+    var a = rawFind('agents', id);
+    return (a && a.active !== false) ? a : null;
+  }
+  function isManager(u) { return !!(u && (u.role === 'مدیر' || u.role === 'منشی')); }
+  function hasAccounts() {
+    return rawAll('agents').some(function (a) { return !!(a.username && a.pass); });
+  }
+  function findByUsername(username) {
+    var u = String(username || '').trim().toLowerCase();
+    if (!u) return null;
+    var list = rawAll('agents');
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].username || '').trim().toLowerCase() === u) return list[i];
+    }
+    return null;
+  }
+  function login(username, password) {
+    var a = findByUsername(username);
+    if (!a) return { ok: false, error: 'نام کاربری پیدا نشد' };
+    if (a.active === false) return { ok: false, error: 'این حساب غیرفعال است' };
+    if (!a.pass) return { ok: false, error: 'برای این کاربر رمزی تعیین نشده است' };
+    if (C.hashPass(password, a.salt) !== a.pass) return { ok: false, error: 'رمز عبور اشتباه است' };
+    setSession(a.id);
+    return { ok: true, user: a };
+  }
+  function logout() { setSession(''); }
+  function checkPass(userId, password) {
+    var a = rawFind('agents', userId);
+    return !!(a && a.pass && C.hashPass(password, a.salt) === a.pass);
+  }
+  function setPassword(userId, password) {
+    var a = rawFind('agents', userId);
+    if (!a) return false;
+    a.salt = C.makeSalt();
+    a.pass = C.hashPass(password, a.salt);
+    save();
+    return true;
+  }
+  function can(perm) {
+    var u = me();
+    if (!u) return false;
+    if (perm === 'manageUsers') return u.role === 'مدیر';
+    if (perm === 'editOffice') return u.role === 'مدیر' || u.role === 'منشی';
+    if (perm === 'viewFinance') return u.role === 'مدیر' || u.role === 'منشی';
+    if (perm === 'shareFiles') return u.role === 'مدیر';
+    return true;
+  }
+  function sharedWithMe(x, u) { return (x.sharedWith || []).indexOf(u.id) !== -1; }
+  function visibleTo(coll, x, u) {
+    if (!u || isManager(u)) return true;
+    if (coll === 'properties' || coll === 'clients') return x.agentId === u.id || sharedWithMe(x, u);
+    if (coll === 'contracts') {
+      if (x.agentId === u.id) return true;
+      var p = rawFind('properties', x.propertyId), c = rawFind('clients', x.clientId);
+      return !!((p && visibleTo('properties', p, u)) || (c && visibleTo('clients', c, u)));
+    }
+    if (coll === 'activities') {
+      if (x.agentId === u.id || x.createdBy === u.id) return true;
+      var p2 = x.propertyId ? rawFind('properties', x.propertyId) : null;
+      var c2 = x.clientId ? rawFind('clients', x.clientId) : null;
+      return !!((p2 && visibleTo('properties', p2, u)) || (c2 && visibleTo('clients', c2, u)));
+    }
+    return true;
+  }
+
+  /* ---------- CRUD ---------- */
+  function all(coll) {
+    var list = rawAll(coll);
+    var u = me();
+    if (!u || !SCOPED[coll] || isManager(u)) return list;
+    return list.filter(function (x) { return visibleTo(coll, x, u); });
+  }
+  function find(coll, id) {
+    var x = rawFind(coll, id);
+    if (!x) return null;
+    var u = me();
+    if (!SCOPED[coll] || !u || isManager(u) || visibleTo(coll, x, u)) return x;
     return null;
   }
   function upsert(coll, item) {
@@ -202,6 +296,7 @@
       item.createdAt = item.createdAt || now;
       item.updatedAt = now;
       item.code = item.code || nextCode(coll);
+      item.createdBy = item.createdBy || ((me() || {}).id || '');
       list.unshift(item);
     } else {
       for (var i = 0; i < list.length; i++) {
@@ -223,7 +318,7 @@
   function nextCode(coll) {
     var prefix = { properties: 'F', clients: 'M', contracts: 'C' }[coll] || 'X';
     var num = 1000;
-    all(coll).forEach(function (x) {
+    rawAll(coll).forEach(function (x) {
       var m = String(x.code || '').match(/(\d+)\s*$/);
       if (m) num = Math.max(num, parseInt(m[1], 10));
     });
@@ -347,7 +442,9 @@
     TXN_KINDS: TXN_KINDS, TXN_CATEGORIES: TXN_CATEGORIES, ACT_TYPES: ACT_TYPES, ROLES: ROLES,
     load: load, save: save, get db() { return load(); },
     resetDemo: resetDemo, clearAll: clearAll, importDB: importDB,
-    all: all, find: find, upsert: upsert, remove: remove, nextCode: nextCode,
+    all: all, find: find, rawAll: rawAll, rawFind: rawFind, upsert: upsert, remove: remove, nextCode: nextCode,
+    me: me, hasAccounts: hasAccounts, findByUsername: findByUsername, login: login, logout: logout,
+    setPassword: setPassword, checkPass: checkPass, can: can, visibleTo: visibleTo, isManager: isManager,
     matchScore: matchScore, matchesForClient: matchesForClient, matchesForProperty: matchesForProperty,
     stats: stats
   };

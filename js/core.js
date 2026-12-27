@@ -218,6 +218,26 @@
     return (neg ? 'منفی ' : '') + out.join(' و ');
   }
 
+  /* ---------- password hashing (local, salted) ---------- */
+  function makeSalt() {
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  }
+  function hashPass(pass, salt) {
+    var s = String(salt) + '::' + String(pass) + '::amlakyar';
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b1;
+    for (var round = 0; round < 1500; round++) {
+      for (var i = 0; i < s.length; i++) {
+        var ch = s.charCodeAt(i);
+        h1 = (h1 ^ ch) >>> 0;
+        h1 = (h1 + (h1 << 1) + (h1 << 4) + (h1 << 7) + (h1 << 8) + (h1 << 24)) >>> 0;
+        h2 = ((h2 + ch) * 0x85ebca6b) >>> 0;
+        h2 = (h2 ^ (h2 >>> 13)) >>> 0;
+      }
+      s = (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + s.length;
+    }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+  }
+
   /* ---------- misc ---------- */
   function uid(prefix) {
     return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
@@ -242,6 +262,7 @@
     faDate: faDate, faDateLong: faDateLong, faWeekday: faWeekday, relDay: relDay,
     daysDiff: daysDiff, monthKey: monthKey, monthLabel: monthLabel,
     toJalaali: toJalaali, toGregorian: toGregorian, faWords: faWords,
+    makeSalt: makeSalt, hashPass: hashPass,
     uid: uid, esc: esc, clone: clone, telLink: telLink, initials: initials, sep: sep
   };
 })(window);

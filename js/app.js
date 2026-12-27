@@ -8,15 +8,17 @@
     { page: 'properties', label: 'فایل‌ها', icon: '🏠' },
     { page: 'clients', label: 'متقاضیان', icon: '👥' },
     { page: 'contracts', label: 'قراردادها', icon: '📄' },
-    { page: 'finance', label: 'مالی', icon: '💼' },
+    { page: 'finance', label: 'مالی', icon: '💼', perm: 'viewFinance' },
     { page: 'tasks', label: 'پیگیری‌ها', icon: '✅' },
-    { page: 'team', label: 'تیم', icon: '🧑‍💼' },
+    { page: 'team', label: 'کاربران', icon: '🧑‍💼', perm: 'manageUsers' },
     { page: 'tools', label: 'ابزارها', icon: '🧮' },
     { page: 'settings', label: 'تنظیمات', icon: '⚙️' }
   ];
 
   var view = document.getElementById('view');
   var navEl = document.getElementById('nav');
+  var authRoot = document.getElementById('authRoot');
+  var appEl = document.querySelector('.app');
 
   function debounce(fn, ms) {
     var t;
@@ -59,7 +61,9 @@
     if (activePage === 'client') activePage = 'clients';
     if (activePage === 'contract') activePage = 'contracts';
 
-    navEl.innerHTML = NAV.map(function (n) {
+    navEl.innerHTML = NAV.filter(function (n) {
+      return !n.perm || S.can(n.perm);
+    }).map(function (n) {
       var c = counts[n.page];
       return '<a class="nav-item' + (n.page === activePage ? ' active' : '') + '" href="#/' + n.page + '">' +
         '<span class="ico">' + n.icon + '</span><span>' + n.label + '</span>' +
@@ -87,11 +91,19 @@
       case 'settings': html = P.settings(); break;
       default: html = P.notFound();
     }
+    if (!allowed(r.page)) html = P.notFound();
     updateHeader();
     renderNav(r);
     view.innerHTML = html;
     bindPage(r);
     try { window.scrollTo(0, 0); } catch (e) { }
+  }
+
+  /* ---------- access guard ---------- */
+  function allowed(page) {
+    if (page === 'team') return S.can('manageUsers');
+    if (page === 'finance') return S.can('viewFinance');
+    return true;
   }
 
   function bindPage(r) {
@@ -254,18 +266,80 @@
   }
 
   function openAgentForm(id) {
-    var a = id ? S.find('agents', id) : null;
-    var values = a ? C.clone(a) : { role: 'مشاور', active: true };
+    var a = id ? S.rawFind('agents', id) : null;
+    var base = a ? C.clone(a) : { role: 'مشاور', active: true, username: '' };
+    delete base.pass;
+    delete base.salt;
+    base.password = '';
+    base.username = base.username || '';
     UI.openForm({
-      title: a ? 'ویرایش مشاور' : 'افزودن مشاور',
+      title: a ? 'ویرایش کاربر' : 'افزودن کاربر',
+      subtitle: 'هر کاربر با نام کاربری و رمز خودش وارد می‌شود.',
       fields: P.agentFields(),
-      values: values,
+      values: base,
       submitLabel: a ? 'ذخیره' : 'افزودن',
       onSubmit: function (data) {
+        var un = String(data.username || '').trim();
+        var pw = String(data.password || '');
+        if (un.length < 3) { UI.toast('نام کاربری حداقل ۳ کاراکتر باشد', 'err'); return false; }
+        var other = S.findByUsername(un);
+        if (other && (!a || other.id !== a.id)) { UI.toast('این نام کاربری قبلاً ثبت شده است', 'err'); return false; }
+        if (!a && pw.length < 4) { UI.toast('برای کاربر جدید رمز عبور (حداقل ۴ کاراکتر) بگذارید', 'err'); return false; }
+        if (pw && pw.length < 4) { UI.toast('رمز عبور حداقل ۴ کاراکتر باشد', 'err'); return false; }
+        delete data.password;
+        data.username = un;
         if (a) data.id = a.id;
-        S.upsert('agents', data);
-        UI.toast(a ? 'اطلاعات مشاور به‌روزرسانی شد' : 'مشاور اضافه شد', 'ok');
+        var saved = S.upsert('agents', data);
+        if (pw) S.setPassword(saved.id, pw);
+        UI.toast(a ? 'اطلاعات کاربر به‌روزرسانی شد' : 'کاربر اضافه شد', 'ok');
         render();
+      }
+    });
+  }
+
+  function openSetPassword(id) {
+    var a = S.rawFind('agents', id);
+    if (!a) return;
+    UI.openForm({
+      title: (a.pass ? 'تغییر رمز ' : 'تعیین رمز ') + a.name,
+      subtitle: 'این کاربر با این نام کاربری و رمز وارد برنامه می‌شود.',
+      fields: [
+        { name: 'username', label: 'نام کاربری', type: 'text', required: true, placeholder: 'حروف انگلیسی' },
+        { name: 'pass', label: 'رمز عبور جدید', type: 'password', required: true, placeholder: 'حداقل ۴ کاراکتر' }
+      ],
+      values: { username: a.username || '' },
+      submitLabel: 'ذخیره',
+      onSubmit: function (data) {
+        var un = String(data.username || '').trim();
+        if (un.length < 3) { UI.toast('نام کاربری حداقل ۳ کاراکتر باشد', 'err'); return false; }
+        var other = S.findByUsername(un);
+        if (other && other.id !== a.id) { UI.toast('این نام کاربری برای کاربر دیگری است', 'err'); return false; }
+        if (String(data.pass || '').length < 4) { UI.toast('رمز عبور حداقل ۴ کاراکتر باشد', 'err'); return false; }
+        a.username = un;
+        S.setPassword(a.id, data.pass);
+        UI.toast('نام کاربری و رمز ذخیره شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  function openChangePass() {
+    UI.openForm({
+      title: 'تغییر رمز عبور',
+      fields: [
+        { name: 'current', label: 'رمز فعلی', type: 'password', required: true },
+        { name: 'next', label: 'رمز جدید', type: 'password', required: true },
+        { name: 'next2', label: 'تکرار رمز جدید', type: 'password', required: true }
+      ],
+      submitLabel: 'تغییر رمز',
+      onSubmit: function (data) {
+        var u = S.me();
+        if (!u) return false;
+        if (!S.checkPass(u.id, data.current)) { UI.toast('رمز فعلی درست نیست', 'err'); return false; }
+        if (String(data.next).length < 4) { UI.toast('رمز جدید حداقل ۴ کاراکتر باشد', 'err'); return false; }
+        if (data.next !== data.next2) { UI.toast('رمزهای جدید یکی نیستند', 'err'); return false; }
+        S.setPassword(u.id, data.next);
+        UI.toast('رمز عبور تغییر کرد', 'ok');
       }
     });
   }
@@ -517,6 +591,7 @@
       /* team */
       case 'new-agent': openAgentForm(null); break;
       case 'edit-agent': openAgentForm(id); break;
+      case 'agent-password': openSetPassword(id); break;
       case 'delete-agent':
         UI.confirm('این مشاور حذف شود؟ فایل‌ها و قراردادهای او بدون مسئول می‌مانند.', function () {
           S.remove('agents', id);
@@ -526,6 +601,13 @@
 
       /* settings */
       case 'edit-office': openOfficeForm(); break;
+      case 'change-pass': openChangePass(); break;
+      case 'logout':
+        UI.confirm('از حساب کاربری خارج شوید؟', function () {
+          S.logout();
+          showAuth('login');
+        }, { title: 'خروج از حساب', okLabel: 'بله، خارج شو' });
+        break;
       case 'export-db': exportDB(); break;
       case 'import-db': importDB(); break;
       case 'reset-demo':
@@ -554,8 +636,90 @@
 
   window.addEventListener('hashchange', render);
 
+  /* ---------- sign in / sign up ---------- */
+  function authCard(title, desc, inner) {
+    return '<div class="auth-card">' +
+      '<div class="auth-logo">' + C.initials(S.db.office.name || 'ام') + '</div>' +
+      '<h2>' + title + '</h2>' +
+      '<p class="muted">' + desc + '</p>' +
+      '<div class="auth-fields">' + inner + '</div>' +
+      '</div>';
+  }
+
+  function showAuth(mode) {
+    appEl.classList.add('hidden');
+    authRoot.classList.remove('hidden');
+    if (mode === 'setup') {
+      authRoot.innerHTML = authCard(
+        'راه‌اندازی اولیه',
+        'اولین حساب مدیر دفتر را بسازید؛ بعد از ورود می‌توانید برای همکاران کاربر و رمز عبور بسازید و دسترسی هر کدام را تعیین کنید.',
+        '<div class="field"><label>نام و نام خانوادگی</label><input id="auName" type="text" placeholder="مثلاً سارا محمدی"></div>' +
+        '<div class="field"><label>نام کاربری</label><input id="auUser" type="text" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="admin"></div>' +
+        '<div class="field"><label>رمز عبور</label><input id="auPass" type="password" autocomplete="new-password" placeholder="حداقل ۴ کاراکتر"></div>' +
+        '<div class="field"><label>تکرار رمز عبور</label><input id="auPass2" type="password" autocomplete="new-password"></div>' +
+        '<button type="button" class="btn btn-primary btn-block mt" id="auSubmit">ساخت حساب و ورود</button>'
+      );
+      document.getElementById('auSubmit').addEventListener('click', doSetup);
+      bindEnter(['auName', 'auUser', 'auPass', 'auPass2'], doSetup);
+    } else {
+      authRoot.innerHTML = authCard(
+        C.esc(S.db.office.name || 'املاک‌یار'),
+        'برای ورود، نام کاربری و رمز عبور خود را وارد کنید.',
+        '<div class="field"><label>نام کاربری</label><input id="auUser" type="text" dir="ltr" autocapitalize="off" autocomplete="username"></div>' +
+        '<div class="field"><label>رمز عبور</label><input id="auPass" type="password" autocomplete="current-password"></div>' +
+        '<button type="button" class="btn btn-primary btn-block mt" id="auSubmit">ورود به برنامه</button>'
+      );
+      document.getElementById('auSubmit').addEventListener('click', doLogin);
+      bindEnter(['auUser', 'auPass'], doLogin);
+    }
+    var first = authRoot.querySelector('input');
+    if (first && window.innerWidth > 700) first.focus();
+  }
+
+  function bindEnter(ids, fn) {
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') fn(); });
+    });
+  }
+
+  function doSetup() {
+    var name = document.getElementById('auName').value.trim();
+    var username = document.getElementById('auUser').value.trim();
+    var p1 = document.getElementById('auPass').value;
+    var p2 = document.getElementById('auPass2').value;
+    if (!name) return UI.toast('نام را وارد کنید', 'err');
+    if (username.length < 3) return UI.toast('نام کاربری حداقل ۳ کاراکتر باشد', 'err');
+    if (p1.length < 4) return UI.toast('رمز عبور حداقل ۴ کاراکتر باشد', 'err');
+    if (p1 !== p2) return UI.toast('رمز عبور و تکرارش یکی نیستند', 'err');
+    if (S.findByUsername(username)) return UI.toast('این نام کاربری قبلاً ثبت شده است', 'err');
+    var user = S.upsert('agents', { name: name, username: username, role: 'مدیر', active: true, phone: '' });
+    S.setPassword(user.id, p1);
+    S.login(username, p1);
+    UI.toast('حساب مدیر ساخته شد', 'ok');
+    startApp();
+  }
+
+  function doLogin() {
+    var username = document.getElementById('auUser').value.trim();
+    var pass = document.getElementById('auPass').value;
+    if (!username || !pass) return UI.toast('نام کاربری و رمز عبور را وارد کنید', 'err');
+    var res = S.login(username, pass);
+    if (!res.ok) return UI.toast(res.error, 'err');
+    startApp();
+  }
+
+  function startApp() {
+    authRoot.classList.add('hidden');
+    authRoot.innerHTML = '';
+    appEl.classList.remove('hidden');
+    if (!location.hash) location.hash = '#/dashboard';
+    render();
+  }
+
   /* ---------- boot ---------- */
   S.load();
-  if (!location.hash) location.hash = '#/dashboard';
-  render();
+  if (!S.hasAccounts()) showAuth('setup');
+  else if (!S.me()) showAuth('login');
+  else startApp();
 })(window);

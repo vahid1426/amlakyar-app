@@ -72,9 +72,10 @@
     } else if (f.type === 'checks') {
       var arr = Array.isArray(val) ? val : [];
       html += '<div class="checks" data-checks="' + f.name + '">';
-      (f.options || []).forEach(function (o, i) {
-        var on = arr.indexOf(o) !== -1;
-        html += '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" name="' + f.name + '" value="' + C.esc(o) + '"' + (on ? ' checked' : '') + '>' + C.esc(o) + '</label>';
+      (f.options || []).forEach(function (raw) {
+        var o = (raw && typeof raw === 'object') ? raw : { value: raw, label: raw };
+        var on = arr.indexOf(o.value) !== -1;
+        html += '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" name="' + f.name + '" value="' + C.esc(o.value) + '"' + (on ? ' checked' : '') + '>' + C.esc(o.label) + '</label>';
       });
       html += '</div>';
     } else if (f.type === 'check') {
@@ -84,7 +85,7 @@
     } else if (f.type === 'number' || f.type === 'money') {
       html += '<input type="text" inputmode="numeric" id="' + id + '" name="' + f.name + '" value="' + (val || val === 0 ? C.esc(val) : '') + '" placeholder="' + C.esc(f.placeholder || 'فقط عدد') + '">';
     } else {
-      html += '<input type="' + (f.type === 'tel' ? 'tel' : 'text') + '" id="' + id + '" name="' + f.name + '" value="' + C.esc(val || '') + '" placeholder="' + C.esc(f.placeholder || '') + '">';
+      html += '<input type="' + (f.type === 'tel' ? 'tel' : (f.type === 'password' ? 'password' : 'text')) + '" id="' + id + '" name="' + f.name + '" value="' + C.esc(val || '') + '" placeholder="' + C.esc(f.placeholder || '') + '">';
     }
     if (f.help) html += '<div class="help">' + C.esc(f.help) + '</div>';
     html += '</div>';
