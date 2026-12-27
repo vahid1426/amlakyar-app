@@ -47,7 +47,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .logo {
   width: 38px; height: 38px; flex: 0 0 auto;
-  border-radius: 12px;
+  border-radius: 50%;
   background: linear-gradient(135deg, #0e7a6f, #16a394);
   color: #fff; font-weight: 700; font-size: 15px;
   display: grid; place-items: center;
@@ -322,7 +322,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
   padding: 22px 20px 24px;
 }
 .auth-logo {
-  width: 56px; height: 56px; border-radius: 18px; margin: 0 auto 12px;
+  width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 12px;
   background: linear-gradient(135deg, #0e7a6f, #16a394); color: #fff;
   display: grid; place-items: center; font-weight: 700; font-size: 19px;
 }
