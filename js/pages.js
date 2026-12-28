@@ -50,6 +50,14 @@
     if (value === '' || value === null || value === undefined || value === 0) return '';
     return '<div class="item"><div class="k">' + C.esc(label) + '</div><div class="v">' + value + '</div></div>';
   }
+  function moneyZ(n) {
+    var v = C.num(n);
+    return v ? C.money(v) : '۰ تومان';
+  }
+  function shortZ(n) {
+    var v = C.num(n);
+    return v ? C.shortMoney(v) : '۰';
+  }
   function emptyBox(icon, text, actionHTML) {
     return '<div class="empty"><span class="big">' + icon + '</span>' + C.esc(text) + (actionHTML ? '<div class="mt">' + actionHTML + '</div>' : '') + '</div>';
   }
@@ -838,12 +846,12 @@
     html += '<div class="card mt"><div class="card-head"><h3>حقوق و پورسانت ' + C.monthLabel(month) + '</h3>' +
       (S.can('manageUsers') ? '<button class="btn btn-ghost btn-sm" data-act="payroll-expense">ثبت به‌عنوان هزینه</button>' : '') + '</div>';
     if (!pr.length) {
-      html += '<div class="empty">کاربری ثبت نشده است</div>';
+      html += '<div class="empty">برای کاربران حقوق یا سهم پورسانت ثبت نشده است.</div>';
     } else {
       html += '<div class="kv">' + pr.map(function (r) {
         return '<div class="item"><div class="k">' + C.esc(r.user.name) + ' — ' + C.esc(r.user.role) + '</div>' +
-          '<div class="v">حقوق: ' + C.money(r.salary) + '<br>پورسانت: ' + C.money(r.commission) +
-          '<br><b>جمع: ' + C.money(r.total) + '</b></div></div>';
+          '<div class="v">حقوق: ' + moneyZ(r.salary) + '<br>پورسانت: ' + moneyZ(r.commission) +
+          '<br><b>جمع: ' + moneyZ(r.total) + '</b></div></div>';
       }).join('') + '</div>';
     }
     html += '</div>';
@@ -947,7 +955,7 @@
           kv('فایل‌های اشتراکی', C.toFa(rawSharedCount(a.id))) +
           kv('متقاضیان', C.toFa(st.clients)) +
           kv('قراردادها', C.toFa(st.contracts)) +
-          kv('کمیسیون', C.shortMoney(st.commission) + ' تومان') +
+          kv('کمیسیون', moneyZ(st.commission)) +
           '</div>' +
           '</div>';
       }).join('') + '</div>';
@@ -962,7 +970,7 @@
       html += '<div class="timeline">' + rank.map(function (r, i) {
         return '<div class="tl-item"><div class="tl-body">' +
           '<div class="tl-title">' + (i === 0 ? '🥇 ' : i === 1 ? '🥈 ' : i === 2 ? '🥉 ' : C.toFa(i + 1) + '. ') + C.esc(r.agent.name) + '</div>' +
-          '<div class="tl-meta">' + C.toFa(r.contracts) + ' قرارداد • ' + C.toFa(r.props) + ' فایل • کمیسیون ' + C.shortMoney(r.commission) + ' تومان</div>' +
+          '<div class="tl-meta">' + C.toFa(r.contracts) + ' قرارداد • ' + C.toFa(r.props) + ' فایل • کمیسیون ' + moneyZ(r.commission) + '</div>' +
           '</div></div>';
       }).join('') + '</div>';
     }
@@ -1235,7 +1243,7 @@
       html += '<div class="kv">' + ags.map(function (r) {
         return '<div class="item"><div class="k">' + C.esc(r.agent.name) + ' — ' + C.esc(r.agent.role) + '</div>' +
           '<div class="v">' + C.toFa(r.props) + ' فایل • ' + C.toFa(r.clients) + ' متقاضی • ' +
-          C.toFa(r.contracts) + ' قرارداد • ' + C.shortMoney(r.commission) + ' تومان</div></div>';
+          C.toFa(r.contracts) + ' قرارداد • ' + moneyZ(r.commission) + '</div></div>';
       }).join('') + '</div>';
     }
     html += '</div>';
@@ -1274,7 +1282,7 @@
       var pct = Math.round((data[m] / max) * 100);
       return '<div class="bar-row"><span class="bar-label">' + C.esc(C.monthLabel(m)) + '</span>' +
         '<span class="bar-track"><span class="bar-fill" style="width:' + pct + '%"></span></span>' +
-        '<span class="bar-val">' + C.shortMoney(data[m]) + '</span></div>';
+        '<span class="bar-val">' + shortZ(data[m]) + '</span></div>';
     }).join('') + '</div>';
   }
 
