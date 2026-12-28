@@ -1259,7 +1259,55 @@
     html += '<div class="section-title"><h3>روند کمیسیون ۶ ماه اخیر</h3></div><div class="card">' +
       monthlyChart() + '</div>';
 
+    html += '<div class="section-title"><h3>درآمد و هزینه ۶ ماه اخیر</h3></div><div class="card">' +
+      financeChart() + '</div>';
+
+    var dist = {};
+    props.forEach(function (p) {
+      if (p.status !== 'فعال') return;
+      dist[p.district] = (dist[p.district] || 0) + 1;
+    });
+    var distKeys = Object.keys(dist).sort(function (a, b) { return dist[b] - dist[a]; }).slice(0, 6);
+    html += '<div class="section-title"><h3>محله‌های پرتقاضا</h3></div><div class="card">' +
+      (distKeys.length ? barChart(distKeys.reduce(function (acc, k) { acc[k] = dist[k]; return acc; }, {})) :
+        '<div class="empty">فایل فعالی ثبت نشده است</div>') + '</div>';
+
     return html;
+  }
+
+  function lastMonths(n) {
+    var months = [];
+    var now = C.parseISO(C.todayISO());
+    for (var i = n - 1; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push(C.monthKey(C.toISO(d)));
+    }
+    return months;
+  }
+
+  function financeChart() {
+    var months = lastMonths(6);
+    var inc = {}, exp = {};
+    months.forEach(function (m) { inc[m] = 0; exp[m] = 0; });
+    S.rawAll('transactions').forEach(function (t) {
+      var k = C.monthKey(t.date);
+      if (inc[k] === undefined) return;
+      var v = C.num(t.amount);
+      if (t.kind === 'درآمد' || t.kind === 'چک دریافتی') inc[k] += v;
+      else exp[k] += v;
+    });
+    var max = Math.max.apply(null, months.map(function (m) { return Math.max(inc[m], exp[m]); }));
+    if (!max) return '<div class="empty">تراکنشی در این ۶ ماه ثبت نشده است</div>';
+    return '<div class="bar-chart">' + months.map(function (m) {
+      return '<div class="bar-row" style="align-items:flex-start">' +
+        '<span class="bar-label">' + C.esc(C.monthLabel(m)) + '</span>' +
+        '<span style="flex:1">' +
+        '<span class="bar-track" style="display:block;margin-bottom:4px"><span class="bar-fill" style="width:' + Math.round(inc[m] / max * 100) + '%"></span></span>' +
+        '<span class="bar-track" style="display:block"><span class="bar-fill" style="width:' + Math.round(exp[m] / max * 100) + '%;background:linear-gradient(90deg,#d0453f,#e88b7f)"></span></span>' +
+        '</span>' +
+        '<span class="bar-val" style="line-height:1.5">' + shortZ(inc[m]) + '<br><span style="color:var(--danger)">' + shortZ(exp[m]) + '</span></span></div>';
+    }).join('') + '</div>' +
+      '<p class="muted" style="margin-bottom:0">سبز: درآمد — قرمز: هزینه</p>';
   }
 
   function monthlyChart() {
