@@ -390,6 +390,7 @@
       '</div>' +
       '<div class="btn-row no-print">' +
       '<button class="btn btn-soft btn-sm" data-act="edit-property" data-id="' + p.id + '">ویرایش</button>' +
+      '<button class="btn btn-primary btn-sm" data-act="make-story" data-id="' + p.id + '">ساخت استوری</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="share-property" data-id="' + p.id + '">کپی متن آگهی</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-task" data-property="' + p.id + '">ثبت پیگیری</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-contract" data-property="' + p.id + '">ثبت قرارداد</button>' +

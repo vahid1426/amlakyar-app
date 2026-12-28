@@ -311,6 +311,15 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
 .contract-doc .sign { display: flex; gap: 10px; margin-top: 20px; }
 .contract-doc .sign div { flex: 1; border-top: 1px dashed #b9c7d1; padding-top: 8px; text-align: center; font-size: 12px; color: var(--muted); }
 
+/* ---------- story maker ---------- */
+.story-preview { display: flex; justify-content: center; }
+.story-preview canvas {
+  width: 100%; max-width: 240px; height: auto; border-radius: 18px;
+  border: 1px solid var(--line); box-shadow: var(--shadow); background: #000;
+}
+.story-templates { justify-content: center; margin-top: 10px; }
+.story-templates .chip { cursor: pointer; font-family: inherit; }
+
 /* ---------- sign in ---------- */
 .auth-root {
   min-height: 100vh; display: grid; place-items: center; padding: 26px 18px;

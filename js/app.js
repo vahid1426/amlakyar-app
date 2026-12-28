@@ -475,6 +475,9 @@
         var sp = S.find('properties', id);
         if (sp) UI.copyText(P.shareText(sp));
         break;
+      case 'make-story':
+        if (global.Story) global.Story.open(id);
+        break;
       case 'add-image':
         UI.pickImage(function (dataUrl) {
           var p = S.find('properties', id);
