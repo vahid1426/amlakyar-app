@@ -25,7 +25,7 @@
 
   function defaultDB() {
     return {
-      v: 1,
+      v: 2,
       office: {
         name: 'املاک‌یار',
         agent: 'دفتر املاک مرکزی',
@@ -33,9 +33,12 @@
         address: 'تهران، سعادت‌آباد، بلوار دریا',
         city: 'تهران',
         salePct: 0.5,
-        rentPct: 25
+        rentPct: 25,
+        smsNumber: '',
+        districts: ['سعادت‌آباد', 'پونک', 'جنت‌آباد', 'نیاوران', 'ولنجک', 'شهرک غرب', 'تهرانپارس', 'یوسف‌آباد', 'لواسان']
       },
-      agents: [], properties: [], clients: [], activities: [], contracts: [], transactions: []
+      agents: [], properties: [], clients: [], activities: [], contracts: [], transactions: [],
+      viewings: [], tickets: [], attendance: [], smsLog: []
     };
   }
 
@@ -142,10 +145,37 @@
       Tx({ id: 'x7', title: 'شارژ و آب و برق دفتر', kind: 'هزینه', category: 'آب و برق و شارژ', amount: 2600000, date: d0(-2), status: 'تسویه' })
     ];
 
+    d.viewings = [
+      { id: 'v1', clientId: 'c2', propertyId: 'p2', date: d0(1), time: '17:30', status: 'در انتظار', agentId: 'a3', note: 'همراه همسرش می‌آید.' },
+      { id: 'v2', clientId: 'c1', propertyId: 'p1', date: d0(2), time: '11:00', status: 'تایید شده', agentId: 'a2', note: '' }
+    ];
+    d.tickets = [
+      { id: 'k1', title: 'پیگیری سند فایل سعادت‌آباد', body: 'مالک گفته سند تا آخر هفته آماده می‌شود؛ لطفاً پیگیری شود.', status: 'باز', priority: 'متوسط', assignedTo: 'a2', createdAt: t, createdBy: 'a1', replies: [] }
+    ];
+
     return d;
   }
 
   /* ---------- persistence ---------- */
+  var COLLS = ['agents', 'properties', 'clients', 'activities', 'contracts', 'transactions', 'viewings', 'tickets', 'attendance', 'smsLog'];
+
+  function normalizeDB() {
+    if (!db.office) db.office = defaultDB().office;
+    if (!Array.isArray(db.office.districts)) db.office.districts = defaultDB().office.districts;
+    COLLS.forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
+    db.properties.forEach(function (p) {
+      if (!Array.isArray(p.sharedWith)) p.sharedWith = [];
+      if (!p.visibility) p.visibility = 'شخصی';
+      if (p.stage === undefined) p.stage = '';
+    });
+    db.clients.forEach(function (c) {
+      if (!Array.isArray(c.sharedWith)) c.sharedWith = [];
+      if (!c.visibility) c.visibility = 'شخصی';
+    });
+    db.contracts.forEach(function (ct) { if (!Array.isArray(ct.shares)) ct.shares = []; });
+    return db;
+  }
+
   function load() {
     if (db) return db;
     try {
@@ -154,20 +184,56 @@
     } catch (e) {
       db = seed();
     }
-    if (!db || !db.office) db = seed();
-    ['agents', 'properties', 'clients', 'activities', 'contracts', 'transactions'].forEach(function (k) {
-      if (!Array.isArray(db[k])) db[k] = [];
-    });
-    return db;
+    return normalizeDB();
   }
 
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
+      autoBackup();
       return true;
     } catch (e) {
       return false;
     }
+  }
+
+  /* ---------- automatic daily backups ---------- */
+  var BAK_PREFIX = 'amlakyar.bak.';
+  var BAK_KEEP = 7;
+
+  function autoBackup() {
+    try {
+      var key = BAK_PREFIX + C.todayISO();
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, JSON.stringify(db));
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(BAK_PREFIX) === 0) keys.push(k);
+      }
+      keys.sort();
+      while (keys.length > BAK_KEEP) localStorage.removeItem(keys.shift());
+    } catch (e) { }
+  }
+
+  function listBackups() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(BAK_PREFIX) === 0) out.push(k.slice(BAK_PREFIX.length));
+      }
+    } catch (e) { }
+    return out.sort().reverse();
+  }
+
+  function restoreBackup(date) {
+    try {
+      var raw = localStorage.getItem(BAK_PREFIX + date);
+      if (!raw) return false;
+      importDB(JSON.parse(raw));
+      return true;
+    } catch (e) { return false; }
   }
 
   function resetDemo() { db = seed(); save(); return db; }
@@ -179,9 +245,7 @@
   function importDB(obj) {
     if (!obj || typeof obj !== 'object' || !obj.office) throw new Error('فایل پشتیبان معتبر نیست');
     db = obj;
-    ['agents', 'properties', 'clients', 'activities', 'contracts', 'transactions'].forEach(function (k) {
-      if (!Array.isArray(db[k])) db[k] = [];
-    });
+    normalizeDB();
     save();
     return db;
   }
@@ -250,27 +314,55 @@
     var u = me();
     if (!u) return false;
     if (perm === 'manageUsers') return u.role === 'مدیر';
+    if (perm === 'deleteData') return u.role === 'مدیر';
     if (perm === 'editOffice') return u.role === 'مدیر' || u.role === 'منشی';
     if (perm === 'viewFinance') return u.role === 'مدیر' || u.role === 'منشی';
     if (perm === 'shareFiles') return u.role === 'مدیر';
+    if (perm === 'assign') return u.role === 'مدیر' || u.role === 'منشی';
     return true;
   }
   function sharedWithMe(x, u) { return (x.sharedWith || []).indexOf(u.id) !== -1; }
   function visibleTo(coll, x, u) {
     if (!u || isManager(u)) return true;
-    if (coll === 'properties' || coll === 'clients') return x.agentId === u.id || sharedWithMe(x, u);
+    if (coll === 'properties' || coll === 'clients') {
+      if (x.visibility === 'عمومی') return true;
+      return x.agentId === u.id || sharedWithMe(x, u);
+    }
     if (coll === 'contracts') {
       if (x.agentId === u.id) return true;
       var p = rawFind('properties', x.propertyId), c = rawFind('clients', x.clientId);
       return !!((p && visibleTo('properties', p, u)) || (c && visibleTo('clients', c, u)));
     }
     if (coll === 'activities') {
-      if (x.agentId === u.id || x.createdBy === u.id) return true;
+      if (x.agentId === u.id || x.createdBy === u.id || x.assignedBy === u.id) return true;
       var p2 = x.propertyId ? rawFind('properties', x.propertyId) : null;
       var c2 = x.clientId ? rawFind('clients', x.clientId) : null;
       return !!((p2 && visibleTo('properties', p2, u)) || (c2 && visibleTo('clients', c2, u)));
     }
     return true;
+  }
+
+  /* ---------- attendance ---------- */
+  function todayAttendance(userId) {
+    var today = C.todayISO();
+    var list = rawAll('attendance');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].userId === userId && list[i].date === today) return list[i];
+    }
+    return null;
+  }
+  function checkIn(userId) {
+    var rec = { userId: userId, date: C.todayISO(), inAt: timeNow(), outAt: '' };
+    return upsert('attendance', rec);
+  }
+  function checkOut(userId) {
+    var rec = todayAttendance(userId);
+    if (!rec) return null;
+    return upsert('attendance', { id: rec.id, outAt: timeNow() });
+  }
+  function timeNow() {
+    var d = new Date();
+    return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
   }
 
   /* ---------- CRUD ---------- */
@@ -442,6 +534,8 @@
     TXN_KINDS: TXN_KINDS, TXN_CATEGORIES: TXN_CATEGORIES, ACT_TYPES: ACT_TYPES, ROLES: ROLES,
     load: load, save: save, get db() { return load(); },
     resetDemo: resetDemo, clearAll: clearAll, importDB: importDB,
+    listBackups: listBackups, restoreBackup: restoreBackup,
+    todayAttendance: todayAttendance, checkIn: checkIn, checkOut: checkOut, timeNow: timeNow,
     all: all, find: find, rawAll: rawAll, rawFind: rawFind, upsert: upsert, remove: remove, nextCode: nextCode,
     me: me, hasAccounts: hasAccounts, findByUsername: findByUsername, login: login, logout: logout,
     setPassword: setPassword, checkPass: checkPass, can: can, visibleTo: visibleTo, isManager: isManager,

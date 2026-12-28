@@ -311,6 +311,28 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
 .contract-doc .sign { display: flex; gap: 10px; margin-top: 20px; }
 .contract-doc .sign div { flex: 1; border-top: 1px dashed #b9c7d1; padding-top: 8px; text-align: center; font-size: 12px; color: var(--muted); }
 
+/* ---------- advanced search & pipeline ---------- */
+.adv-search { margin: -4px 0 12px; }
+.adv-search > summary {
+  cursor: pointer; font-size: 13px; color: var(--brand-ink);
+  padding: 8px 12px; background: var(--brand-soft); border: 1px solid #bfe3de;
+  border-radius: 12px; list-style: none;
+}
+.adv-search > summary::-webkit-details-marker { display: none; }
+.adv-search > summary::before { content: '⌄ '; }
+.adv-search[open] > summary::before { content: '⌃ '; }
+.pipe-item {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 11px;
+}
+
+/* ---------- public share page ---------- */
+.share-root { max-width: 620px; margin: 0 auto; padding: 16px 14px 40px; }
+.share-card .share-head { padding: 6px 2px 2px; }
+.share-card h1 { font-size: 20px; margin: 8px 0 2px; }
+.share-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
 /* ---------- story maker ---------- */
 .story-preview { display: flex; justify-content: center; }
 .story-preview canvas {

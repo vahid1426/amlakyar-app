@@ -7,9 +7,12 @@
     { page: 'dashboard', label: 'داشبورد', icon: '📊' },
     { page: 'properties', label: 'فایل‌ها', icon: '🏠' },
     { page: 'clients', label: 'متقاضیان', icon: '👥' },
+    { page: 'pipeline', label: 'مسیر فروش', icon: '🧭' },
     { page: 'contracts', label: 'قراردادها', icon: '📄' },
     { page: 'finance', label: 'مالی', icon: '💼', perm: 'viewFinance' },
     { page: 'tasks', label: 'پیگیری‌ها', icon: '✅' },
+    { page: 'tickets', label: 'تیکت‌ها', icon: '🎫' },
+    { page: 'reports', label: 'گزارش‌ها', icon: '📈', perm: 'viewFinance' },
     { page: 'team', label: 'کاربران', icon: '🧑‍💼', perm: 'manageUsers' },
     { page: 'tools', label: 'ابزارها', icon: '🧮' },
     { page: 'settings', label: 'تنظیمات', icon: '⚙️' }
@@ -86,6 +89,9 @@
       case 'contract': html = P.contractDetail(r.id); break;
       case 'finance': html = P.finance(); break;
       case 'tasks': html = P.tasks(); break;
+      case 'pipeline': html = P.pipeline(); break;
+      case 'tickets': html = P.tickets(); break;
+      case 'reports': html = P.reports(); break;
       case 'team': html = P.team(); break;
       case 'tools': html = P.tools(); break;
       case 'settings': html = P.settings(); break;
@@ -102,7 +108,7 @@
   /* ---------- access guard ---------- */
   function allowed(page) {
     if (page === 'team') return S.can('manageUsers');
-    if (page === 'finance') return S.can('viewFinance');
+    if (page === 'finance' || page === 'reports') return S.can('viewFinance');
     return true;
   }
 
@@ -115,6 +121,10 @@
       bind('propType', function (v) { F.properties.type = v; P.renderPropertyList(); });
       bind('propStatus', function (v) { F.properties.status = v; P.renderPropertyList(); });
       bind('propSort', function (v) { F.properties.sort = v; P.renderPropertyList(); });
+      bind('propVis', function (v) { F.properties.visibility = v; P.renderPropertyList(); });
+      bind('propPriceMax', function (v) { F.properties.priceMax = v; P.renderPropertyList(); });
+      bind('propAreaMin', function (v) { F.properties.areaMin = v; P.renderPropertyList(); });
+      bind('propRoomsMin', function (v) { F.properties.roomsMin = v; P.renderPropertyList(); });
     }
     if (r.page === 'clients') {
       P.renderClientList();
@@ -122,6 +132,8 @@
       if (cs) cs.addEventListener('input', debounce(function () { F.clients.q = cs.value; P.renderClientList(); }, 120));
       bind('clientKind', function (v) { F.clients.kind = v; P.renderClientList(); });
       bind('clientStatus', function (v) { F.clients.status = v; P.renderClientList(); });
+      bind('clientSource', function (v) { F.clients.source = v; P.renderClientList(); });
+      bind('clientVis', function (v) { F.clients.visibility = v; P.renderClientList(); });
     }
     if (r.page === 'contracts') {
       P.renderContractList();
@@ -189,16 +201,20 @@
 
   function openTaskForm(id, preset) {
     var a = id ? S.find('activities', id) : null;
+    var meId = (S.me() || {}).id || '';
     var values = a ? C.clone(a) : Object.assign({
-      type: 'تماس', dueDate: C.todayISO(), agentId: (S.all('agents')[0] || {}).id
+      type: 'تماس', dueDate: C.todayISO(), agentId: meId
     }, preset || {});
     UI.openForm({
       title: a ? 'ویرایش پیگیری' : 'ثبت پیگیری جدید',
+      subtitle: S.can('assign') ? 'می‌توانی این پیگیری را به یکی از همکاران هم بسپاری.' : '',
       fields: P.activityFields(),
       values: values,
       submitLabel: a ? 'ذخیره' : 'ثبت پیگیری',
       onSubmit: function (data) {
         if (a) data.id = a.id; else data.done = false;
+        if (!data.agentId) data.agentId = meId;
+        data.assignedBy = data.agentId === meId ? '' : meId;
         S.upsert('activities', data);
         UI.toast(a ? 'پیگیری به‌روزرسانی شد' : 'پیگیری ثبت شد', 'ok');
         render();
@@ -404,6 +420,225 @@
     });
   }
 
+  /* ---------- viewings ---------- */
+  function openViewingForm(id, preset) {
+    var v = id ? S.rawFind('viewings', id) : null;
+    UI.openForm({
+      title: v ? 'ویرایش بازدید' : 'درخواست بازدید',
+      fields: [
+        { name: 'clientId', label: 'متقاضی', type: 'select', options: P.clientOptions(), required: true },
+        { name: 'propertyId', label: 'فایل ملکی', type: 'select', options: P.propertyOptions(), required: true },
+        { name: 'date', label: 'تاریخ بازدید', type: 'date', required: true },
+        { name: 'time', label: 'ساعت', type: 'text', placeholder: 'مثلاً 17:30' },
+        { name: 'agentId', label: 'مشاور', type: 'select', options: P.agentOptions() },
+        { name: 'status', label: 'وضعیت', type: 'select', options: ['در انتظار', 'تایید شده', 'انجام شده', 'لغو شده'] },
+        { name: 'note', label: 'توضیحات', type: 'textarea', wide: true }
+      ],
+      values: v ? C.clone(v) : Object.assign({ date: C.todayISO(), status: 'در انتظار', agentId: (S.me() || {}).id }, preset || {}),
+      submitLabel: v ? 'ذخیره' : 'ثبت درخواست',
+      onSubmit: function (data) {
+        if (v) data.id = v.id;
+        S.upsert('viewings', data);
+        UI.toast(v ? 'بازدید به‌روزرسانی شد' : 'درخواست بازدید ثبت شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  /* ---------- tickets ---------- */
+  function openTicketForm() {
+    UI.openForm({
+      title: 'تیکت جدید',
+      fields: [
+        { name: 'title', label: 'عنوان', type: 'text', required: true, wide: true },
+        { name: 'priority', label: 'فوریت', type: 'select', options: ['کم', 'متوسط', 'فوری'] },
+        { name: 'assignedTo', label: 'ارجاع به', type: 'select', options: P.userOptions() },
+        { name: 'body', label: 'توضیحات', type: 'textarea', wide: true }
+      ],
+      values: { priority: 'متوسط', assignedTo: (S.me() || {}).id },
+      submitLabel: 'ثبت تیکت',
+      onSubmit: function (data) {
+        data.status = 'باز';
+        data.replies = [];
+        S.upsert('tickets', data);
+        UI.toast('تیکت ثبت شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  function openTicketReply(id) {
+    var t = S.rawFind('tickets', id);
+    if (!t) return;
+    UI.openForm({
+      title: 'پاسخ به تیکت',
+      fields: [{ name: 'text', label: 'متن پاسخ', type: 'textarea', required: true, wide: true }],
+      submitLabel: 'ارسال پاسخ',
+      onSubmit: function (data) {
+        t.replies = (t.replies || []).concat([{ text: data.text, by: (S.me() || {}).id, at: C.todayISO() }]);
+        S.upsert('tickets', { id: t.id, replies: t.replies });
+        UI.toast('پاسخ ثبت شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  function openTicketAssign(id) {
+    var t = S.rawFind('tickets', id);
+    if (!t) return;
+    UI.openForm({
+      title: 'ارجاع تیکت',
+      fields: [{ name: 'assignedTo', label: 'ارجاع به', type: 'select', options: P.userOptions(), required: true }],
+      values: { assignedTo: t.assignedTo },
+      submitLabel: 'ارجاع',
+      onSubmit: function (data) {
+        S.upsert('tickets', { id: t.id, assignedTo: data.assignedTo });
+        S.upsert('activities', {
+          title: 'تیکت ارجاعی: ' + t.title, type: 'پیگیری', dueDate: C.todayISO(),
+          agentId: data.assignedTo, assignedBy: (S.me() || {}).id, note: t.body || ''
+        });
+        UI.toast('تیکت ارجاع شد و برای مسئول پیگیری ثبت شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  /* ---------- districts ---------- */
+  function openDistricts() {
+    UI.openForm({
+      title: 'تعیین محله‌ها',
+      subtitle: 'نام محله‌ها را با ویرگول جدا کنید؛ در فایل‌ها و متقاضیان استفاده می‌شود.',
+      fields: [{ name: 'districts', label: 'محله‌ها', type: 'textarea', wide: true }],
+      values: { districts: (S.db.office.districts || []).join('، ') },
+      submitLabel: 'ذخیره',
+      onSubmit: function (data) {
+        S.db.office.districts = String(data.districts || '').split(/[،,\n]/)
+          .map(function (s) { return s.trim(); }).filter(Boolean);
+        S.save();
+        UI.toast('محله‌ها ذخیره شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  /* ---------- commission shares ---------- */
+  function openShares(contractId) {
+    var ct = S.rawFind('contracts', contractId);
+    if (!ct) return;
+    var users = S.rawAll('agents').filter(function (a) { return a.active !== false; });
+    var fields = [];
+    users.forEach(function (u) {
+      fields.push({ name: 'u_' + u.id, label: u.name + ' — ' + u.role, type: 'number', placeholder: 'درصد' });
+    });
+    var values = {};
+    users.forEach(function (u) {
+      var cur = (ct.shares || []).filter(function (s) { return s.userId === u.id; })[0];
+      values['u_' + u.id] = cur ? cur.pct : '';
+    });
+    UI.openForm({
+      title: 'تقسیم پورسانت',
+      subtitle: 'سهم هر مشاور را به درصد از کمیسیون این معامله وارد کن (جمع نباید بیشتر از ۱۰۰ شود).',
+      fields: fields,
+      values: values,
+      submitLabel: 'ذخیره',
+      onSubmit: function (data) {
+        var shares = [];
+        var sum = 0;
+        users.forEach(function (u) {
+          var pct = C.num(data['u_' + u.id]);
+          if (pct > 0) { shares.push({ userId: u.id, pct: pct }); sum += pct; }
+        });
+        if (sum > 100) { UI.toast('جمع درصدها بیشتر از ۱۰۰ است', 'err'); return false; }
+        S.upsert('contracts', { id: ct.id, shares: shares });
+        UI.toast('سهم پورسانت ذخیره شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  /* ---------- SMS ---------- */
+  function openSms(phone, text) {
+    UI.openForm({
+      title: 'ارسال پیامک',
+      subtitle: 'پیامک با برنامهٔ پیام‌رسان گوشی ارسال می‌شود و در سابقه ثبت می‌گردد.',
+      fields: [
+        { name: 'phone', label: 'شماره', type: 'tel', required: true, placeholder: '۰۹۱۲۰۰۰۰۰۰۰' },
+        { name: 'text', label: 'متن پیام', type: 'textarea', required: true, wide: true }
+      ],
+      values: { phone: phone || '', text: text || '' },
+      submitLabel: 'باز کردن پیام‌رسان',
+      onSubmit: function (data) {
+        S.upsert('smsLog', { phone: C.toEn(data.phone), text: data.text, at: C.todayISO() });
+        var num = C.telLink(data.phone).replace('tel:', '');
+        window.location.href = 'sms:' + num + '&body=' + encodeURIComponent(data.text);
+      }
+    });
+  }
+
+  function clientSmsText(c) {
+    var m = S.matchesForClient(c).slice(0, 2);
+    var o = S.db.office || {};
+    var lines = ['سلام ' + c.name + ' عزیز'];
+    if (m.length) {
+      lines.push('فایل‌های جدید مناسب شما:');
+      m.forEach(function (x) {
+        var pr = x.property;
+        lines.push('• ' + pr.type + ' ' + C.toFa(pr.area) + ' متری ' + pr.district + ' — ' + C.priceLabel(pr));
+      });
+    } else {
+      lines.push('درخواست شما در سیستم ثبت شد و به‌زودی فایل مناسب معرفی می‌شود.');
+    }
+    lines.push((o.name || '') + (o.phone ? ' — ' + C.toFa(o.phone) : ''));
+    return lines.join('\n');
+  }
+
+  /* ---------- share link ---------- */
+  function b64(str) {
+    try { return btoa(unescape(encodeURIComponent(str))); } catch (e) { return ''; }
+  }
+
+  function sharePropertyLink(id) {
+    var p = S.find('properties', id);
+    if (!p) return;
+    var ag = S.rawFind('agents', p.agentId) || {};
+    var o = S.db.office || {};
+    var payload = {
+      code: p.code, deal: p.deal, type: p.type, status: p.status, district: p.district,
+      address: p.address, area: p.area, rooms: p.rooms, floor: p.floor, year: p.year,
+      document: p.document, features: p.features || [], note: p.note || '',
+      price: p.price, deposit: p.deposit, rent: p.rent,
+      agent: ag.name || '', agentPhone: ag.phone || '',
+      office: o.name || '', officePhone: o.phone || '',
+      stamp: C.todayISO()
+    };
+    var base = location.href.split('#')[0].replace(/index\.html$/, '');
+    var link = base + 'share.html#d=' + b64(JSON.stringify(payload));
+    UI.sheetMessage({
+      title: 'لینک فایل برای مشتری',
+      html: '<div class="muted">این لینک صفحهٔ ملک را بدون نیاز به ورود باز می‌کند؛ می‌توانی برای مشتری در واتساپ یا پیامک بفرستی.</div>' +
+        '<textarea readonly style="width:100%;min-height:86px;margin-top:8px;direction:ltr;font-size:11px">' + C.esc(link) + '</textarea>',
+      okLabel: 'کپی لینک',
+      cancelLabel: 'بستن',
+      onOk: function () { UI.copyText(link); }
+    });
+  }
+
+  /* ---------- payroll as expense ---------- */
+  function payrollExpense() {
+    var month = C.monthKey(C.todayISO());
+    var rows = P.payrollRows(month).filter(function (r) { return r.total > 0; });
+    if (!rows.length) { UI.toast('موردی برای ثبت نیست', 'err'); return; }
+    rows.forEach(function (r) {
+      S.upsert('transactions', {
+        title: 'حقوق و پورسانت ' + r.user.name + ' — ' + C.monthLabel(month),
+        kind: 'هزینه', category: 'حقوق و پورسانت', amount: r.total,
+        date: C.todayISO(), status: 'تسویه'
+      });
+    });
+    UI.toast('برای ' + C.toFa(rows.length) + ' نفر ثبت شد', 'ok');
+    render();
+  }
+
   /* ---------- backup ---------- */
   function exportDB() {
     var blob = new Blob([JSON.stringify(S.db, null, 2)], { type: 'application/json' });
@@ -449,6 +684,11 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     var id = el.getAttribute('data-id');
+
+    if (act.indexOf('delete-') === 0 && !S.can('deleteData')) {
+      UI.toast('حذف فقط توسط مدیر دفتر امکان‌پذیر است', 'err');
+      return;
+    }
 
     switch (act) {
       case 'open':
@@ -631,6 +871,98 @@
           showAuth('setup');
         });
         break;
+
+      /* pipeline */
+      case 'move-prop':
+        S.upsert('properties', { id: id, status: el.getAttribute('data-stage') });
+        UI.toast('مرحله تغییر کرد', 'ok');
+        render();
+        break;
+      case 'move-client':
+        S.upsert('clients', { id: id, status: el.getAttribute('data-stage') });
+        UI.toast('مرحله تغییر کرد', 'ok');
+        render();
+        break;
+
+      /* viewings */
+      case 'new-viewing':
+        openViewingForm(null, {
+          clientId: el.getAttribute('data-client') || '',
+          propertyId: el.getAttribute('data-property') || ''
+        });
+        break;
+      case 'viewing-status':
+        S.upsert('viewings', { id: id, status: el.getAttribute('data-status') });
+        UI.toast('وضعیت بازدید ثبت شد', 'ok');
+        render();
+        break;
+
+      /* tickets */
+      case 'new-ticket': openTicketForm(); break;
+      case 'ticket-reply': openTicketReply(id); break;
+      case 'ticket-assign': openTicketAssign(id); break;
+      case 'ticket-toggle':
+        var tk = S.rawFind('tickets', id);
+        if (tk) {
+          S.upsert('tickets', { id: id, status: tk.status === 'بسته' ? 'باز' : 'بسته' });
+          render();
+        }
+        break;
+
+      /* reports */
+      case 'export-csv':
+        P.exportCSV(el.getAttribute('data-type'));
+        break;
+
+      /* share link & sms */
+      case 'share-link': sharePropertyLink(id); break;
+      case 'sms-client':
+        var sc = S.find('clients', id);
+        if (sc) openSms(sc.phone, clientSmsText(sc));
+        break;
+
+      /* attendance */
+      case 'att-in':
+        S.checkIn((S.me() || {}).id);
+        UI.toast('ورود ثبت شد', 'ok');
+        render();
+        break;
+      case 'att-out':
+        S.checkOut((S.me() || {}).id);
+        UI.toast('خروج ثبت شد', 'ok');
+        render();
+        break;
+
+      /* users */
+      case 'toggle-agent':
+        var tu = S.rawFind('agents', id);
+        if (tu) {
+          S.upsert('agents', { id: id, active: tu.active === false });
+          UI.toast(tu.active === false ? 'کاربر فعال شد' : 'کاربر غیرفعال شد', 'ok');
+          render();
+        }
+        break;
+
+      /* settings */
+      case 'edit-districts': openDistricts(); break;
+      case 'restore-backup':
+        (function (date) {
+          UI.confirm('اطلاعات به نسخهٔ ' + C.faDate(date) + ' برگردد؟ تغییرات بعد از آن تاریخ از دست می‌رود.', function () {
+            if (S.restoreBackup(date)) {
+              UI.toast('بازیابی انجام شد', 'ok');
+              if (!S.hasAccounts()) showAuth('setup');
+              else if (!S.me()) showAuth('login');
+              else render();
+            } else {
+              UI.toast('این نسخه پیدا نشد', 'err');
+            }
+          });
+        })(el.getAttribute('data-date'));
+        break;
+
+      /* contract shares */
+      case 'contract-shares': openShares(id); break;
+      case 'payroll-expense': payrollExpense(); break;
     }
   });
 

@@ -4,8 +4,8 @@
   var C = global.Core, S = global.Store, UI = global.UI;
 
   var Filters = {
-    properties: { q: '', deal: '', type: '', status: '', sort: 'new' },
-    clients: { q: '', kind: '', status: '' },
+    properties: { q: '', deal: '', type: '', status: '', visibility: '', priceMax: '', areaMin: '', roomsMin: '', sort: 'new' },
+    clients: { q: '', kind: '', status: '', source: '', visibility: '' },
     contracts: { q: '', status: '' },
     finance: { kind: '', status: '' },
     tasks: { show: 'open' }
@@ -82,9 +82,11 @@
       { name: 'deal', label: 'نوع معامله', type: 'select', options: S.DEALS, required: true },
       { name: 'type', label: 'نوع ملک', type: 'select', options: S.PROP_TYPES, required: true },
       { name: 'status', label: 'وضعیت فایل', type: 'select', options: S.PROP_STATUS },
+      { name: 'visibility', label: 'نوع فایل', type: 'select', options: ['شخصی', 'عمومی'], help: 'عمومی: همه پرسنل می‌بینند؛ شخصی: فقط شما و کاربران انتخاب‌شده' },
       { name: 'city', label: 'شهر', type: 'text', placeholder: 'تهران' },
       { name: 'district', label: 'محله / منطقه', type: 'text', required: true, placeholder: 'مثلاً سعادت‌آباد' },
       { name: 'address', label: 'آدرس', type: 'text', wide: true, placeholder: 'خیابان، کوچه، پلاک' },
+      { name: 'mapLink', label: 'لینک موقعیت روی نقشه', type: 'text', wide: true, placeholder: 'لینک گوگل‌مپ یا نشان' },
       { name: 'area', label: 'متراژ (متر مربع)', type: 'number', required: true },
       { name: 'landArea', label: 'متراژ زمین', type: 'number' },
       { name: 'rooms', label: 'تعداد اتاق', type: 'number' },
@@ -118,12 +120,15 @@
       { name: 'kind', label: 'نوع متقاضی', type: 'select', options: S.CLIENT_KINDS, required: true },
       { name: 'deal', label: 'نوع درخواست', type: 'select', options: S.CLIENT_DEALS, required: true },
       { name: 'status', label: 'وضعیت پیگیری', type: 'select', options: S.CLIENT_STATUS },
+      { name: 'visibility', label: 'نوع پرونده', type: 'select', options: ['شخصی', 'عمومی'] },
       { name: 'source', label: 'منبع آشنایی', type: 'select', options: S.SOURCES },
       { name: 'budgetMin', label: 'حداقل بودجه (تومان)', type: 'money' },
       { name: 'budgetMax', label: 'حداکثر بودجه (تومان)', type: 'money' },
       { name: 'depositMax', label: 'حداکثر ودیعه (تومان)', type: 'money' },
       { name: 'rentMax', label: 'حداکثر اجاره ماهانه (تومان)', type: 'money' },
       { name: 'districts', label: 'مناطق مورد نظر', type: 'text', wide: true, placeholder: 'با ویرگول جدا کنید: سعادت‌آباد، پونک', help: 'برای تطبیق هوشمند فایل‌ها' },
+      { name: 'mapArea', label: 'محدوده تقاضا روی نقشه', type: 'text', wide: true, placeholder: 'مثلاً بین خیابان ۳۵ شرقی تا بلوار دریا' },
+      { name: 'mapLink', label: 'لینک محدوده روی نقشه', type: 'text', wide: true, placeholder: 'لینک گوگل‌مپ محدوده مورد نظر' },
       { name: 'propertyType', label: 'نوع ملک مورد نظر', type: 'select', options: S.PROP_TYPES },
       { name: 'minArea', label: 'حداقل متراژ', type: 'number' },
       { name: 'rooms', label: 'حداقل تعداد اتاق', type: 'number' },
@@ -190,6 +195,8 @@
       { name: 'password', label: 'رمز عبور', type: 'password', placeholder: 'حداقل ۴ کاراکتر', help: 'در ویرایش، خالی بگذارید تا رمز فعلی بماند' },
       { name: 'phone', label: 'تلفن', type: 'tel' },
       { name: 'role', label: 'نقش', type: 'select', options: S.ROLES },
+      { name: 'salary', label: 'حقوق ماهانه (تومان)', type: 'money' },
+      { name: 'commissionPct', label: 'درصد پورسانت از کمیسیون', type: 'number', help: 'سهم پیش‌فرض این کاربر از کمیسیون هر معامله' },
       { name: 'active', label: 'فعال', type: 'check', checkLabel: 'کاربر فعال است' }
     ];
   }
@@ -200,6 +207,7 @@
       { name: 'agent', label: 'عنوان / شعار', type: 'text' },
       { name: 'phone', label: 'تلفن دفتر', type: 'tel' },
       { name: 'city', label: 'شهر', type: 'text' },
+      { name: 'smsNumber', label: 'شماره خط پیامکی دفتر', type: 'text', placeholder: 'مثلاً ۳۰۰۰۷۷۷۷' },
       { name: 'address', label: 'آدرس', type: 'text', wide: true },
       { name: 'salePct', label: 'درصد کمیسیون فروش (از هر طرف)', type: 'number', help: 'مقدار متعارف: ۰.۵ درصد از هر طرف' },
       { name: 'rentPct', label: 'درصد کمیسیون اجاره', type: 'number', help: 'مقدار متعارف: ۲۵ درصد یک ماه اجاره از هر طرف' }
@@ -278,6 +286,10 @@
   function taskItem(a) {
     var late = !a.done && a.dueDate < C.todayISO();
     var linked = [];
+    if (a.assignedBy) {
+      var by = S.rawFind('agents', a.assignedBy);
+      if (by) linked.push('👤 از طرف ' + by.name);
+    }
     if (a.clientId) { var c = S.find('clients', a.clientId); if (c) linked.push('👤 ' + c.name); }
     if (a.propertyId) { var p = S.find('properties', a.propertyId); if (p) linked.push('🏠 ' + p.code); }
     return '<div class="tl-item ' + (a.done ? 'done' : '') + (late ? ' late' : '') + '">' +
@@ -288,6 +300,22 @@
       '</div>' +
       '<button class="icon-btn" data-act="delete-task" data-id="' + a.id + '" title="حذف">🗑</button>' +
       '</div>';
+  }
+
+  /* ---------- viewings ---------- */
+  function viewingItem(v) {
+    var c = S.rawFind('clients', v.clientId), p = S.rawFind('properties', v.propertyId);
+    var cls = v.status === 'انجام شده' ? 'done' : v.status === 'لغو شده' ? 'archive' : (v.status === 'تایید شده' ? 'active' : 'reserve');
+    return '<div class="tl-item">' +
+      '<div class="tl-body"><div class="tl-title">' + C.esc((c ? c.name : 'متقاضی') + ' ← ' + (p ? p.code + ' ' + p.district : 'فایل')) +
+      ' <span class="badge ' + cls + '">' + C.esc(v.status) + '</span></div>' +
+      '<div class="tl-meta">' + C.faDate(v.date) + ' — ساعت ' + C.toFa(v.time || '') + ' • ' + C.esc(agentName(v.agentId)) +
+      (v.note ? ' • ' + C.esc(v.note) : '') + '</div></div>' +
+      '<div class="btn-row no-print">' +
+      (v.status === 'در انتظار' ? '<button class="btn btn-soft btn-sm" data-act="viewing-status" data-id="' + v.id + '" data-status="تایید شده">تایید</button>' : '') +
+      (v.status !== 'انجام شده' && v.status !== 'لغو شده' ? '<button class="btn btn-ghost btn-sm" data-act="viewing-status" data-id="' + v.id + '" data-status="انجام شده">انجام شد</button>' : '') +
+      (v.status !== 'لغو شده' && v.status !== 'انجام شده' ? '<button class="btn btn-danger btn-sm" data-act="viewing-status" data-id="' + v.id + '" data-status="لغو شده">لغو</button>' : '') +
+      '</div></div>';
   }
 
   /* ---------- properties ---------- */
@@ -303,6 +331,13 @@
     if (f.deal) list = list.filter(function (p) { return p.deal === f.deal; });
     if (f.type) list = list.filter(function (p) { return p.type === f.type; });
     if (f.status) list = list.filter(function (p) { return p.status === f.status; });
+    if (f.visibility) list = list.filter(function (p) { return (p.visibility || 'شخصی') === f.visibility; });
+    if (C.num(f.priceMax)) list = list.filter(function (p) {
+      var v = C.num(p.price) || C.num(p.deposit);
+      return v && v <= C.num(f.priceMax);
+    });
+    if (C.num(f.areaMin)) list = list.filter(function (p) { return C.num(p.area) >= C.num(f.areaMin); });
+    if (C.num(f.roomsMin)) list = list.filter(function (p) { return C.num(p.rooms) >= C.num(f.roomsMin); });
     if (f.sort === 'price') list.sort(function (a, b) { return (C.num(b.price) || C.num(b.deposit)) - (C.num(a.price) || C.num(a.deposit)); });
     else if (f.sort === 'area') list.sort(function (a, b) { return C.num(b.area) - C.num(a.area); });
     else list.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
@@ -341,6 +376,15 @@
       opt('new', 'جدیدترین', f.sort) + opt('price', 'گران‌ترین', f.sort) + opt('area', 'بزرگ‌ترین متراژ', f.sort) +
       '</select></div>';
 
+    html += '<details class="adv-search"' + (f.priceMax || f.areaMin || f.roomsMin || f.visibility ? ' open' : '') + '>' +
+      '<summary>جستجوی پیشرفته</summary>' +
+      '<div class="toolbar" style="margin-top:8px">' +
+      '<input type="text" inputmode="numeric" id="propPriceMax" placeholder="حداکثر قیمت (تومان)" value="' + C.esc(f.priceMax) + '">' +
+      '<input type="text" inputmode="numeric" id="propAreaMin" placeholder="حداقل متراژ" value="' + C.esc(f.areaMin) + '">' +
+      '<input type="text" inputmode="numeric" id="propRoomsMin" placeholder="حداقل تعداد اتاق" value="' + C.esc(f.roomsMin) + '">' +
+      selectFilter('propVis', ['شخصی', 'عمومی'], f.visibility, 'نوع فایل') +
+      '</div></details>';
+
     html += '<div id="propCount" class="muted" style="margin:0 4px 8px"></div>';
     html += '<div class="list" id="propList"></div>';
     return html;
@@ -378,6 +422,7 @@
     html += '<div class="card">' +
       '<div class="card-head"><div>' +
       '<div class="chips" style="margin-bottom:6px">' + dealBadge(p.deal) + statusBadge(p.status) +
+      '<span class="chip">' + C.esc(p.visibility || 'شخصی') + '</span>' +
       '<span class="chip ltr">' + C.esc(p.code) + '</span></div>' +
       '<h2 style="font-size:17px">' + C.esc(propTitle(p)) + '</h2>' +
       '<div class="muted">' + C.esc(p.address || '') + (p.address ? ' • ' : '') + C.esc(p.city || '') + '</div>' +
@@ -391,10 +436,12 @@
       '<div class="btn-row no-print">' +
       '<button class="btn btn-soft btn-sm" data-act="edit-property" data-id="' + p.id + '">ویرایش</button>' +
       '<button class="btn btn-primary btn-sm" data-act="make-story" data-id="' + p.id + '">ساخت استوری</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="share-link" data-id="' + p.id + '">ارسال لینک فایل</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="share-property" data-id="' + p.id + '">کپی متن آگهی</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-task" data-property="' + p.id + '">ثبت پیگیری</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="new-viewing" data-property="' + p.id + '">درخواست بازدید</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-contract" data-property="' + p.id + '">ثبت قرارداد</button>' +
-      '<button class="btn btn-danger btn-sm" data-act="delete-property" data-id="' + p.id + '">حذف</button>' +
+      (S.can('deleteData') ? '<button class="btn btn-danger btn-sm" data-act="delete-property" data-id="' + p.id + '">حذف</button>' : '') +
       '</div></div>';
 
     html += '<div class="card"><div class="card-head"><h3>مشخصات ملک</h3></div><div class="kv">' +
@@ -433,8 +480,9 @@
     } else {
       html += '<div class="empty">تصویری ثبت نشده است. با دکمه بالا عکس‌های ملک را اضافه کنید.</div>';
     }
-    if (p.address) {
-      html += '<div class="mt"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + encodeURIComponent((p.city || '') + ' ' + p.address + ' ' + p.district) + '">📍 نمایش روی نقشه</a></div>';
+    var mapHref = p.mapLink || (p.address ? 'https://maps.google.com/?q=' + encodeURIComponent((p.city || '') + ' ' + p.address + ' ' + p.district) : '');
+    if (mapHref) {
+      html += '<div class="mt"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + C.esc(mapHref) + '">📍 نمایش روی نقشه</a></div>';
     }
     html += '</div>';
 
@@ -455,6 +503,13 @@
     if (acts.length) {
       html += '<div class="card"><div class="card-head"><h3>پیگیری‌ها</h3></div><div class="timeline">' + acts.map(taskItem).join('') + '</div></div>';
     }
+    var vws = S.rawAll('viewings').filter(function (v) { return v.propertyId === p.id; })
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    if (vws.length) {
+      html += '<div class="card no-print"><div class="card-head"><h3>درخواست‌های بازدید</h3>' +
+        '<button class="btn btn-ghost btn-sm" data-act="new-viewing" data-property="' + p.id + '">+ بازدید</button></div>' +
+        '<div class="timeline">' + vws.map(viewingItem).join('') + '</div></div>';
+    }
     if (contracts.length) {
       html += '<div class="card"><div class="card-head"><h3>قراردادها</h3></div><div class="list">' + contracts.map(contractRow).join('') + '</div></div>';
     }
@@ -473,6 +528,8 @@
     }
     if (f.kind) list = list.filter(function (c) { return c.kind === f.kind; });
     if (f.status) list = list.filter(function (c) { return c.status === f.status; });
+    if (f.source) list = list.filter(function (c) { return c.source === f.source; });
+    if (f.visibility) list = list.filter(function (c) { return (c.visibility || 'شخصی') === f.visibility; });
     list.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
     return list;
   }
@@ -508,6 +565,8 @@
       '<input type="search" id="clientSearch" placeholder="جستجو در نام، تلفن، منطقه یا توضیحات..." value="' + C.esc(f.q) + '">' +
       selectFilter('clientKind', S.CLIENT_KINDS, f.kind, 'نوع متقاضی') +
       selectFilter('clientStatus', S.CLIENT_STATUS, f.status, 'وضعیت') +
+      selectFilter('clientSource', S.SOURCES, f.source, 'منبع آشنایی') +
+      selectFilter('clientVis', ['شخصی', 'عمومی'], f.visibility, 'نوع پرونده') +
       '</div>';
     html += '<div id="clientCount" class="muted" style="margin:0 4px 8px"></div>';
     html += '<div class="list" id="clientList"></div>';
@@ -542,9 +601,11 @@
       ' • منبع: ' + C.esc(c.source || '—') + ' • مشاور: ' + C.esc(agentName(c.agentId)) + '</div>' +
       '<div class="btn-row no-print mt">' +
       '<button class="btn btn-soft btn-sm" data-act="edit-client" data-id="' + c.id + '">ویرایش</button>' +
+      (c.phone ? '<button class="btn btn-primary btn-sm" data-act="sms-client" data-id="' + c.id + '">ارسال پیامک</button>' : '') +
+      '<button class="btn btn-ghost btn-sm" data-act="new-viewing" data-client="' + c.id + '">درخواست بازدید</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-task" data-client="' + c.id + '">ثبت پیگیری</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-contract" data-client="' + c.id + '">ثبت قرارداد</button>' +
-      '<button class="btn btn-danger btn-sm" data-act="delete-client" data-id="' + c.id + '">حذف</button>' +
+      (S.can('deleteData') ? '<button class="btn btn-danger btn-sm" data-act="delete-client" data-id="' + c.id + '">حذف</button>' : '') +
       '</div></div>';
 
     html += '<div class="card"><div class="card-head"><h3>نیاز مشتری</h3></div><div class="kv">' +
@@ -554,12 +615,15 @@
       kv('حداکثر ودیعه', C.num(c.depositMax) ? C.shortMoney(c.depositMax) + ' تومان' : '') +
       kv('حداکثر اجاره ماهانه', C.num(c.rentMax) ? C.shortMoney(c.rentMax) + ' تومان' : '') +
       kv('مناطق مورد نظر', (c.districts || []).length ? C.esc(c.districts.join('، ')) : '') +
+      kv('محدوده تقاضا روی نقشه', C.esc(c.mapArea || '')) +
       kv('نوع ملک', C.esc(c.propertyType || '')) +
       kv('حداقل متراژ', c.minArea ? C.toFa(c.minArea) + ' متر' : '') +
       kv('حداقل اتاق', c.rooms ? C.toFa(c.rooms) : '') +
       accessItem(c) +
       kv('تاریخ ثبت', C.faDate(c.createdAt)) +
-      '</div>' + (c.note ? '<p class="mt" style="margin-bottom:0;font-size:13.5px">' + C.esc(c.note) + '</p>' : '') + '</div>';
+      '</div>' + (c.note ? '<p class="mt" style="margin-bottom:0;font-size:13.5px">' + C.esc(c.note) + '</p>' : '') +
+      (c.mapLink ? '<div class="mt"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + C.esc(c.mapLink) + '">📍 محدوده روی نقشه</a></div>' : '') +
+      '</div>';
 
     html += '<div class="card"><div class="card-head"><h3>فایل‌های منطبق (' + C.toFa(matches.length) + ')</h3></div>';
     if (matches.length) {
@@ -581,6 +645,12 @@
       (acts.length ? '<div class="timeline">' + acts.map(taskItem).join('') + '</div>' : '<div class="empty">پیگیری‌ای ثبت نشده است.</div>') +
       '</div>';
 
+    var cvws = S.rawAll('viewings').filter(function (v) { return v.clientId === c.id; })
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    if (cvws.length) {
+      html += '<div class="card no-print"><div class="card-head"><h3>درخواست‌های بازدید</h3></div>' +
+        '<div class="timeline">' + cvws.map(viewingItem).join('') + '</div></div>';
+    }
     if (contracts.length) {
       html += '<div class="card"><div class="card-head"><h3>قراردادها</h3></div><div class="list">' + contracts.map(contractRow).join('') + '</div></div>';
     }
@@ -656,8 +726,9 @@
       '<button class="btn btn-primary btn-sm" data-act="print-page">چاپ / PDF</button>' +
       '<button class="btn btn-soft btn-sm" data-act="edit-contract" data-id="' + ct.id + '">ویرایش</button>' +
       (ct.status !== 'امضا شده' ? '<button class="btn btn-ghost btn-sm" data-act="sign-contract" data-id="' + ct.id + '">علامت‌گذاری به‌عنوان امضا شده</button>' : '') +
+      '<button class="btn btn-ghost btn-sm" data-act="contract-shares" data-id="' + ct.id + '">تقسیم پورسانت</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="contract-commission" data-id="' + ct.id + '">ثبت کمیسیون در مالی</button>' +
-      '<button class="btn btn-danger btn-sm" data-act="delete-contract" data-id="' + ct.id + '">حذف</button>' +
+      (S.can('deleteData') ? '<button class="btn btn-danger btn-sm" data-act="delete-contract" data-id="' + ct.id + '">حذف</button>' : '') +
       '</div></div>';
 
     html += '<div class="card contract-doc">' +
@@ -678,7 +749,12 @@
     if (ct.startDate) html += 'مدت اجاره: از ' + C.faDateLong(ct.startDate) + ' تا ' + C.faDateLong(ct.endDate) + '<br>';
     html += 'کمیسیون سهم مالک: ' + C.money(ct.commission1) + '<br>' +
       'کمیسیون سهم خریدار/مستأجر: ' + C.money(ct.commission2) + '<br>' +
-      '<b>جمع کمیسیون: ' + C.money(total) + '</b></div>';
+      '<b>جمع کمیسیون: ' + C.money(total) + '</b>' +
+      ((ct.shares || []).length ? '<br><b>سهم پورسانت مشاوران:</b><br>' + ct.shares.map(function (sh) {
+        var u = S.rawFind('agents', sh.userId);
+        return C.esc(u ? u.name : '') + ': ' + C.toFa(sh.pct) + '٪ — ' + C.money(total * C.num(sh.pct) / 100);
+      }).join('<br>') : '') +
+      '</div>';
 
     html += '<div class="clause"><b>تعهدات و شرایط</b><br>' +
       '۱) طرفین متعهد به اجرای کامل مفاد این قرارداد هستند.<br>' +
@@ -693,6 +769,25 @@
       html += '<div class="card no-print"><div class="card-head"><h3>فایل مرتبط</h3></div>' + propertyRow(p) + '</div>';
     }
     return html;
+  }
+
+  /* ---------- payroll ---------- */
+  function payrollRows(monthKey) {
+    var contracts = S.rawAll('contracts').filter(function (ct) {
+      return C.monthKey(ct.date) === monthKey && ct.status !== 'فسخ';
+    });
+    return S.rawAll('agents').map(function (u) {
+      var commission = 0;
+      contracts.forEach(function (ct) {
+        var sum = C.num(ct.commission1) + C.num(ct.commission2);
+        (ct.shares || []).forEach(function (sh) {
+          if (sh.userId === u.id) commission += sum * C.num(sh.pct) / 100;
+        });
+      });
+      commission = Math.round(commission);
+      var salary = C.num(u.salary);
+      return { user: u, salary: salary, commission: commission, total: salary + commission };
+    }).filter(function (r) { return r.salary || r.commission; });
   }
 
   /* ---------- finance ---------- */
@@ -737,6 +832,21 @@
       kpi('سود خالص', C.shortMoney(s.monthIncome - s.monthExpense), 'تومان', '') +
       kpi('مطالبات در انتظار', C.shortMoney(s.pending), 'تومان', 'blue') +
       '</div>';
+
+    var month = C.monthKey(C.todayISO());
+    var pr = payrollRows(month);
+    html += '<div class="card mt"><div class="card-head"><h3>حقوق و پورسانت ' + C.monthLabel(month) + '</h3>' +
+      (S.can('manageUsers') ? '<button class="btn btn-ghost btn-sm" data-act="payroll-expense">ثبت به‌عنوان هزینه</button>' : '') + '</div>';
+    if (!pr.length) {
+      html += '<div class="empty">کاربری ثبت نشده است</div>';
+    } else {
+      html += '<div class="kv">' + pr.map(function (r) {
+        return '<div class="item"><div class="k">' + C.esc(r.user.name) + ' — ' + C.esc(r.user.role) + '</div>' +
+          '<div class="v">حقوق: ' + C.money(r.salary) + '<br>پورسانت: ' + C.money(r.commission) +
+          '<br><b>جمع: ' + C.money(r.total) + '</b></div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
 
     html += '<div class="toolbar">' +
       selectFilter('finKind', S.TXN_KINDS, f.kind, 'نوع تراکنش') +
@@ -795,6 +905,25 @@
       kpi('کمیسیون ماه', C.shortMoney(s.monthCommission), 'تومان', 'red') +
       '</div>';
 
+    var meU = S.me() || {};
+    var att = S.todayAttendance(meU.id);
+    html += '<div class="card mt"><div class="card-head"><h3>حضور و غیاب امروز — ' + C.faDateLong(C.todayISO()) + '</h3>' +
+      (!att ? '<button class="btn btn-primary btn-sm" data-act="att-in">ثبت ورود</button>' :
+        (!att.outAt ? '<span class="chip solid">ورود: ' + C.toFa(att.inAt) + '</span> <button class="btn btn-ghost btn-sm" data-act="att-out">ثبت خروج</button>' :
+          '<span class="chip">ورود ' + C.toFa(att.inAt) + ' — خروج ' + C.toFa(att.outAt) + '</span>')) +
+      '</div>';
+    var attList = S.rawAll('attendance').filter(function (x) { return x.date === C.todayISO(); });
+    if (attList.length) {
+      html += '<div class="timeline">' + attList.map(function (x) {
+        var u = S.rawFind('agents', x.userId);
+        return '<div class="tl-item"><div class="tl-body"><div class="tl-title">' + C.esc(u ? u.name : '') + '</div>' +
+          '<div class="tl-meta">ورود ' + (x.inAt ? C.toFa(x.inAt) : '—') + ' • خروج ' + (x.outAt ? C.toFa(x.outAt) : 'ثبت نشده') + '</div></div></div>';
+      }).join('') + '</div>';
+    } else {
+      html += '<div class="empty">امروز کسی ورود ثبت نکرده است.</div>';
+    }
+    html += '</div>';
+
     if (!users.length) {
       html += '<div class="card mt">' + emptyBox('👤', 'کاربری ثبت نشده است', '<button class="btn btn-primary btn-sm" data-act="new-agent">افزودن کاربر</button>') + '</div>';
     } else {
@@ -810,6 +939,7 @@
           '<div class="btn-row no-print">' +
           '<button class="btn btn-ghost btn-sm" data-act="edit-agent" data-id="' + a.id + '">ویرایش</button>' +
           '<button class="btn btn-soft btn-sm" data-act="agent-password" data-id="' + a.id + '">' + (ready ? 'تغییر رمز' : 'تعیین رمز') + '</button>' +
+          (a.id === meU.id ? '' : '<button class="btn btn-ghost btn-sm" data-act="toggle-agent" data-id="' + a.id + '">' + (a.active === false ? 'فعال‌سازی' : 'غیرفعال‌سازی') + '</button>') +
           (a.role === 'مدیر' ? '' : '<button class="btn btn-danger btn-sm" data-act="delete-agent" data-id="' + a.id + '">حذف</button>') +
           '</div></div>' +
           '<div class="kv">' +
@@ -822,6 +952,21 @@
           '</div>';
       }).join('') + '</div>';
     }
+
+    var rank = s.agentStats.filter(function (r) { return r.commission || r.contracts; })
+      .sort(function (x, y) { return y.commission - x.commission; });
+    html += '<div class="card mt"><div class="card-head"><h3>رتبه‌بندی مشاوران</h3></div>';
+    if (!rank.length) {
+      html += '<div class="empty">هنوز معامله‌ای برای رتبه‌بندی ثبت نشده است.</div>';
+    } else {
+      html += '<div class="timeline">' + rank.map(function (r, i) {
+        return '<div class="tl-item"><div class="tl-body">' +
+          '<div class="tl-title">' + (i === 0 ? '🥇 ' : i === 1 ? '🥈 ' : i === 2 ? '🥉 ' : C.toFa(i + 1) + '. ') + C.esc(r.agent.name) + '</div>' +
+          '<div class="tl-meta">' + C.toFa(r.contracts) + ' قرارداد • ' + C.toFa(r.props) + ' فایل • کمیسیون ' + C.shortMoney(r.commission) + ' تومان</div>' +
+          '</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
     return html;
   }
 
@@ -888,9 +1033,13 @@
       kv('تلفن', C.esc(o.phone || '—')) +
       kv('شهر', C.esc(o.city || '—')) +
       kv('آدرس', C.esc(o.address || '—')) +
+      kv('شماره خط پیامکی', C.esc(o.smsNumber || '—')) +
+      kv('محله‌های تعریف‌شده', C.esc((o.districts || []).join('، ') || '—')) +
       kv('کمیسیون فروش', C.toFa(o.salePct) + '٪ از هر طرف') +
       kv('کمیسیون اجاره', C.toFa(o.rentPct) + '٪ یک ماه اجاره از هر طرف') +
-      '</div></div>';
+      '</div>' +
+      (S.can('editOffice') ? '<div class="btn-row no-print mt"><button class="btn btn-ghost btn-sm" data-act="edit-districts">تعیین محله‌ها</button></div>' : '') +
+      '</div>';
 
     html += '<div class="card"><div class="card-head"><h3>پشتیبان‌گیری و بازیابی</h3></div>' +
       '<p class="muted">اطلاعات این برنامه فقط روی همین مرورگر ذخیره می‌شود. برای اطمینان، فایل پشتیبان بگیرید.</p>' +
@@ -899,6 +1048,13 @@
       (S.can('manageUsers') ? '<button class="btn btn-ghost btn-sm" data-act="import-db">بازیابی از فایل</button>' : '') +
       (S.can('manageUsers') ? '<button class="btn btn-ghost btn-sm" data-act="reset-demo">بازنشانی داده‌های نمونه</button>' : '') +
       (S.can('manageUsers') ? '<button class="btn btn-danger btn-sm" data-act="clear-db">پاک کردن همه داده‌ها</button>' : '') +
+      '</div>' +
+      '<div class="mt"><div class="muted">بکاپ خودکار روزانه (تا ۷ روز اخیر):</div>' +
+      (S.listBackups().length
+        ? '<div class="chips mt">' + S.listBackups().map(function (d) {
+          return '<button class="btn btn-ghost btn-sm" data-act="restore-backup" data-date="' + C.esc(d) + '">بازیابی ' + C.faDate(d) + '</button>';
+        }).join('') + '</div>'
+        : '<div class="muted">هنوز نسخه‌ای ساخته نشده است.</div>') +
       '</div>' +
       '<p class="muted mt" style="margin-bottom:0">' + C.toFa(db.properties.length) + ' فایل، ' +
       C.toFa(db.clients.length) + ' متقاضی، ' + C.toFa(db.contracts.length) + ' قرارداد، ' +
@@ -939,16 +1095,262 @@
     return lines.join('\n');
   }
 
+  /* ---------- pipeline (مسیر فروش) ---------- */
+  function pipeline() {
+    var props = S.all('properties');
+    var clients = S.all('clients');
+    var stagesP = ['فعال', 'رزرو', 'معامله شده', 'آرشیو'];
+    var stagesC = ['جدید', 'پیگیری', 'بازدید', 'مذاکره', 'قرارداد', 'باخته'];
+
+    var html = '<div class="page-head"><div><h1 class="page-title">مسیر فروش</h1>' +
+      '<p>مرحلهٔ هر فایل و هر متقاضی و درخواست‌های بازدید</p></div></div>';
+
+    html += '<div class="section-title"><h3>مسیر فروش فایل‌ها</h3></div><div class="grid-2">';
+    stagesP.forEach(function (st) {
+      var items = props.filter(function (p) { return p.status === st; });
+      var next = stagesP[stagesP.indexOf(st) + 1];
+      html += '<div class="card"><div class="card-head"><h3>' + C.esc(st) + ' (' + C.toFa(items.length) + ')</h3></div>';
+      html += items.length ? '<div class="list">' + items.map(function (p) {
+        return '<div class="pipe-item">' +
+          '<div class="row-main"><div class="row-title">' + C.esc(propTitle(p)) + '</div>' +
+          '<div class="row-sub">' + C.esc(p.code + ' • ' + C.priceLabel(p)) + '</div></div>' +
+          (next ? '<button class="btn btn-ghost btn-sm" data-act="move-prop" data-id="' + p.id + '" data-stage="' + C.esc(next) + '">→ ' + C.esc(next) + '</button>' : '') +
+          '</div>';
+      }).join('') + '</div>' : '<div class="empty">خالی</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    html += '<div class="section-title"><h3>مسیر فروش متقاضیان</h3></div><div class="grid-2">';
+    stagesC.forEach(function (st) {
+      var items = clients.filter(function (c) { return c.status === st; });
+      var next = stagesC[stagesC.indexOf(st) + 1];
+      html += '<div class="card"><div class="card-head"><h3>' + C.esc(st) + ' (' + C.toFa(items.length) + ')</h3></div>';
+      html += items.length ? '<div class="list">' + items.map(function (c) {
+        return '<div class="pipe-item">' +
+          '<div class="row-main"><div class="row-title">' + C.esc(c.name) + '</div>' +
+          '<div class="row-sub">' + C.esc(c.kind + ' • ' + (c.phone || '')) + '</div></div>' +
+          (next ? '<button class="btn btn-ghost btn-sm" data-act="move-client" data-id="' + c.id + '" data-stage="' + C.esc(next) + '">→ ' + C.esc(next) + '</button>' : '') +
+          '</div>';
+      }).join('') + '</div>' : '<div class="empty">خالی</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    var vws = S.rawAll('viewings').slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    html += '<div class="section-title"><h3>درخواست‌های بازدید</h3>' +
+      '<button class="btn btn-primary btn-sm" data-act="new-viewing">+ درخواست بازدید</button></div>' +
+      '<div class="card">' + (vws.length ? '<div class="timeline">' + vws.map(viewingItem).join('') + '</div>'
+        : '<div class="empty">درخواست بازدیدی ثبت نشده است.</div>') + '</div>';
+    return html;
+  }
+
+  /* ---------- tickets ---------- */
+  function ticketCard(t) {
+    var u = S.rawFind('agents', t.assignedTo);
+    var creator = S.rawFind('agents', t.createdBy);
+    var open = t.status !== 'بسته';
+    return '<div class="card">' +
+      '<div class="card-head"><div><div class="row-title">' + C.esc(t.title) +
+      ' <span class="badge ' + (open ? 'reserve' : 'done') + '">' + C.esc(t.status) + '</span>' +
+      ' <span class="badge ' + (t.priority === 'فوری' ? 'hot' : 'archive') + '">' + C.esc(t.priority || '') + '</span></div>' +
+      '<div class="muted">ایجاد: ' + C.esc(creator ? creator.name : '—') + ' • مسئول: ' + C.esc(u ? u.name : 'بدون مسئول') +
+      ' • ' + C.faDate(t.createdAt) + '</div></div>' +
+      '<div class="btn-row no-print">' +
+      '<button class="btn btn-soft btn-sm" data-act="ticket-reply" data-id="' + t.id + '">پاسخ</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="ticket-assign" data-id="' + t.id + '">ارجاع</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="ticket-toggle" data-id="' + t.id + '">' + (open ? 'بستن' : 'بازکردن') + '</button>' +
+      '</div></div>' +
+      (t.body ? '<p style="margin:0;font-size:13.5px">' + C.esc(t.body) + '</p>' : '') +
+      ((t.replies || []).length ? '<div class="timeline mt">' + t.replies.map(function (r) {
+        var ru = S.rawFind('agents', r.by);
+        return '<div class="tl-item"><div class="tl-body"><div class="tl-title">' + C.esc(r.text) + '</div>' +
+          '<div class="tl-meta">' + C.esc(ru ? ru.name : '') + ' • ' + C.faDate(r.at) + '</div></div></div>';
+      }).join('') + '</div>' : '') +
+      '</div>';
+  }
+
+  function tickets() {
+    var list = S.rawAll('tickets').slice().sort(function (a, b) {
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+    var html = '<div class="page-head"><div><h1 class="page-title">تیکت‌ها و ارجاع</h1>' +
+      '<p>درخواست‌ها و پیگیری‌های داخلی دفتر</p></div>' +
+      '<button class="btn btn-primary" data-act="new-ticket">+ تیکت جدید</button></div>';
+    html += list.length ? '<div class="list">' + list.map(ticketCard).join('') + '</div>' : '<div class="card">' + emptyBox('🎫', 'تیکتی ثبت نشده است', '') + '</div>';
+    return html;
+  }
+
+  /* ---------- reports ---------- */
+  function reports() {
+    var s = S.stats();
+    var clients = S.all('clients');
+    var contracts = S.rawAll('contracts');
+    var props = S.all('properties');
+
+    var html = '<div class="page-head"><div><h1 class="page-title">گزارش‌ها</h1>' +
+      '<p>منابع مشتریان، عملکرد مشاوران، معاملات و خروجی اکسل</p></div></div>';
+
+    html += '<div class="kpis">' +
+      kpi('فایل‌ها', C.toFa(props.length), 'ثبت‌شده', '') +
+      kpi('متقاضیان', C.toFa(clients.length), 'ثبت‌شده', 'blue') +
+      kpi('قراردادها', C.toFa(contracts.length), 'ثبت‌شده', 'alt') +
+      kpi('کمیسیون کل', C.shortMoney(contracts.filter(function (c) { return c.status !== 'فسخ'; })
+        .reduce(function (a, c) { return a + C.num(c.commission1) + C.num(c.commission2); }, 0)), 'تومان', 'red') +
+      '</div>';
+
+    /* خروجی اکسل */
+    html += '<div class="card mt"><div class="card-head"><h3>خروجی اکسل (CSV)</h3></div>' +
+      '<div class="btn-row">' +
+      '<button class="btn btn-primary btn-sm" data-act="export-csv" data-type="properties">فایل‌ها</button>' +
+      '<button class="btn btn-primary btn-sm" data-act="export-csv" data-type="clients">متقاضیان</button>' +
+      '<button class="btn btn-primary btn-sm" data-act="export-csv" data-type="contracts">قراردادها</button>' +
+      '<button class="btn btn-primary btn-sm" data-act="export-csv" data-type="transactions">تراکنش‌های مالی</button>' +
+      '</div><p class="muted" style="margin-bottom:0">فایل‌های CSV با ستون‌های فارسی و کدگذاری مناسب اکسل ساخته می‌شوند.</p></div>';
+
+    /* منابع */
+    var bySource = {};
+    clients.forEach(function (c) {
+      var k = c.source || 'نامشخص';
+      if (!bySource[k]) bySource[k] = { total: 0, won: 0 };
+      bySource[k].total++;
+      if (c.status === 'قرارداد') bySource[k].won++;
+    });
+    html += '<div class="section-title"><h3>گزارش منابع مشتریان</h3></div><div class="card">';
+    var srcKeys = Object.keys(bySource);
+    if (!srcKeys.length) html += '<div class="empty">داده‌ای موجود نیست</div>';
+    else {
+      html += '<div class="kv">' + srcKeys.map(function (k) {
+        return '<div class="item"><div class="k">' + C.esc(k) + '</div><div class="v">' +
+          C.toFa(bySource[k].total) + ' متقاضی • ' + C.toFa(bySource[k].won) + ' قرارداد</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* عملکرد مشاوران */
+    html += '<div class="section-title"><h3>گزارش عملکرد مشاوران</h3></div><div class="card">';
+    var ags = s.agentStats.slice().sort(function (a, b) { return b.commission - a.commission; });
+    if (!ags.length) html += '<div class="empty">مشاوری ثبت نشده است</div>';
+    else {
+      html += '<div class="kv">' + ags.map(function (r) {
+        return '<div class="item"><div class="k">' + C.esc(r.agent.name) + ' — ' + C.esc(r.agent.role) + '</div>' +
+          '<div class="v">' + C.toFa(r.props) + ' فایل • ' + C.toFa(r.clients) + ' متقاضی • ' +
+          C.toFa(r.contracts) + ' قرارداد • ' + C.shortMoney(r.commission) + ' تومان</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* معاملات */
+    html += '<div class="section-title"><h3>گزارش معاملات</h3></div><div class="card">';
+    var deals = contracts.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    if (!deals.length) html += '<div class="empty">قراردادی ثبت نشده است</div>';
+    else html += '<div class="list">' + deals.map(contractRow).join('') + '</div>';
+    html += '</div>';
+
+    /* روند ماهانه */
+    html += '<div class="section-title"><h3>روند کمیسیون ۶ ماه اخیر</h3></div><div class="card">' +
+      monthlyChart() + '</div>';
+
+    return html;
+  }
+
+  function monthlyChart() {
+    var months = [];
+    var now = C.parseISO(C.todayISO());
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push(C.monthKey(C.toISO(d)));
+    }
+    var data = {};
+    months.forEach(function (m) { data[m] = 0; });
+    S.rawAll('contracts').forEach(function (ct) {
+      if (ct.status === 'فسخ') return;
+      var k = C.monthKey(ct.date);
+      if (data[k] !== undefined) data[k] += C.num(ct.commission1) + C.num(ct.commission2);
+    });
+    var max = Math.max.apply(null, months.map(function (m) { return data[m]; }));
+    if (!max) return '<div class="empty">هنوز کمیسیونی ثبت نشده است</div>';
+    return '<div class="bar-chart">' + months.map(function (m) {
+      var pct = Math.round((data[m] / max) * 100);
+      return '<div class="bar-row"><span class="bar-label">' + C.esc(C.monthLabel(m)) + '</span>' +
+        '<span class="bar-track"><span class="bar-fill" style="width:' + pct + '%"></span></span>' +
+        '<span class="bar-val">' + C.shortMoney(data[m]) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- CSV export ---------- */
+  function csvEscape(v) {
+    var s = String(v === undefined || v === null ? '' : v);
+    if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function downloadCSV(name, rows) {
+    var csv = rows.map(function (r) { return r.map(csvEscape).join(','); }).join('\r\n');
+    try {
+      var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1200);
+      UI.toast('فایل اکسل ساخته شد', 'ok');
+    } catch (e) {
+      UI.toast('ساخت فایل ممکن نشد', 'err');
+    }
+  }
+  function exportCSV(type) {
+    var stamp = C.toEn(C.todayISO()).replace(/-/g, '');
+    var rows = [];
+    if (type === 'properties') {
+      rows.push(['کد', 'نوع معامله', 'نوع ملک', 'وضعیت', 'نوع فایل', 'محله', 'آدرس', 'متراژ', 'اتاق', 'طبقه', 'سال ساخت', 'سند', 'قیمت', 'ودیعه', 'اجاره', 'مالک', 'تلفن مالک', 'مشاور', 'امکانات', 'توضیحات']);
+      S.all('properties').forEach(function (p) {
+        rows.push([p.code, p.deal, p.type, p.status, p.visibility || 'شخصی', p.district, p.address,
+          C.digits(p.area), C.digits(p.rooms), C.digits(p.floor), C.digits(p.year), p.document,
+          C.digits(p.price), C.digits(p.deposit), C.digits(p.rent), p.ownerName, C.toEn(p.ownerPhone),
+          agentName(p.agentId), (p.features || []).join('، '), p.note]);
+      });
+      downloadCSV('amlak-properties-' + stamp + '.csv', rows);
+    } else if (type === 'clients') {
+      rows.push(['کد', 'نام', 'تلفن', 'نوع', 'نوع درخواست', 'وضعیت', 'منبع', 'بودجه از', 'بودجه تا', 'حداکثر ودیعه', 'حداکثر اجاره', 'مناطق', 'نوع ملک', 'حداقل متراژ', 'حداقل اتاق', 'مشاور', 'توضیحات']);
+      S.all('clients').forEach(function (c) {
+        rows.push([c.code, c.name, C.toEn(c.phone), c.kind, c.deal, c.status, c.source,
+          C.digits(c.budgetMin), C.digits(c.budgetMax), C.digits(c.depositMax), C.digits(c.rentMax),
+          (c.districts || []).join('، '), c.propertyType, C.digits(c.minArea), C.digits(c.rooms),
+          agentName(c.agentId), c.note]);
+      });
+      downloadCSV('amlak-clients-' + stamp + '.csv', rows);
+    } else if (type === 'contracts') {
+      rows.push(['کد', 'نوع', 'وضعیت', 'تاریخ', 'فایل', 'متقاضی', 'مبلغ', 'ودیعه', 'اجاره', 'کمیسیون مالک', 'کمیسیون خریدار', 'مشاور', 'توضیحات']);
+      S.rawAll('contracts').forEach(function (ct) {
+        var p = S.rawFind('properties', ct.propertyId), c = S.rawFind('clients', ct.clientId);
+        rows.push([ct.code, ct.kind, ct.status, C.toEn(ct.date), p ? p.code + ' ' + p.district : '', c ? c.name : '',
+          C.digits(ct.price), C.digits(ct.deposit), C.digits(ct.rent),
+          C.digits(ct.commission1), C.digits(ct.commission2), agentName(ct.agentId), ct.note]);
+      });
+      downloadCSV('amlak-contracts-' + stamp + '.csv', rows);
+    } else if (type === 'transactions') {
+      rows.push(['عنوان', 'نوع', 'دسته', 'مبلغ', 'تاریخ', 'سررسید', 'وضعیت', 'توضیحات']);
+      S.rawAll('transactions').forEach(function (t) {
+        rows.push([t.title, t.kind, t.category, C.digits(t.amount), C.toEn(t.date), C.toEn(t.dueDate), t.status, t.note]);
+      });
+      downloadCSV('amlak-finance-' + stamp + '.csv', rows);
+    }
+  }
+
   global.Filters = Filters;
   global.Pages = {
     dashboard: dashboard, properties: properties, propertyDetail: propertyDetail, clients: clients,
     clientDetail: clientDetail, contracts: contracts, contractDetail: contractDetail, finance: finance,
-    tasks: tasks, team: team, tools: tools, settings: settings, notFound: notFound,
+    tasks: tasks, team: team, tools: tools, settings: settings, pipeline: pipeline, tickets: tickets,
+    reports: reports, exportCSV: exportCSV, notFound: notFound,
     renderPropertyList: renderPropertyList, renderClientList: renderClientList,
     renderContractList: renderContractList, renderTxnList: renderTxnList,
     propertyFields: propertyFields, clientFields: clientFields, activityFields: activityFields,
     contractFields: contractFields, txnFields: txnFields, agentFields: agentFields, officeFields: officeFields,
     shareText: shareText, propertyRow: propertyRow, clientRow: clientRow, agentOptions: agentOptions,
+    userOptions: userOptions, payrollRows: payrollRows,
     propertyOptions: propertyOptions, clientOptions: clientOptions
   };
 })(window);
