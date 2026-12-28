@@ -8,7 +8,8 @@
     clients: { q: '', kind: '', status: '', source: '', visibility: '' },
     contracts: { q: '', status: '' },
     finance: { kind: '', status: '' },
-    tasks: { show: 'open' }
+    tasks: { show: 'open' },
+    calendar: { weekStart: '', selected: '' }
   };
 
   /* ---------- shared helpers ---------- */
@@ -1164,6 +1165,75 @@
     return html;
   }
 
+  /* ---------- weekly calendar (تقویم بازدیدها و جلسه‌ها) ---------- */
+  function weekStartOf(iso) {
+    var idx = (C.parseISO(iso).getDay() + 1) % 7; /* 0 = شنبه */
+    return C.addDaysISO(iso, -idx);
+  }
+
+  function calendar() {
+    var cal = Filters.calendar;
+    var today = C.todayISO();
+    if (!cal.weekStart) {
+      cal.weekStart = weekStartOf(today);
+      cal.selected = today;
+    }
+    var ws = cal.weekStart;
+    var days = [];
+    for (var i = 0; i < 7; i++) days.push(C.addDaysISO(ws, i));
+
+    var byDay = {};
+    S.all('activities').forEach(function (a) {
+      if (a.type !== 'بازدید' && a.type !== 'جلسه') return;
+      if (!byDay[a.dueDate]) byDay[a.dueDate] = [];
+      byDay[a.dueDate].push(a);
+    });
+
+    var html = '<div class="page-head"><div><h1 class="page-title">تقویم بازدیدها و جلسه‌ها</h1>' +
+      '<p>نمای هفتگی شمسی — روی هر روز بزن تا موارد همان روز را ببینی و اضافه کنی</p></div></div>';
+
+    html += '<div class="card">' +
+      '<div class="cal-head">' +
+      '<button class="btn btn-ghost btn-sm" data-act="cal-prev">هفته قبل</button>' +
+      '<div class="cal-title">' + C.faDate(days[0]) + ' تا ' + C.faDateLong(days[6]) + '</div>' +
+      '<button class="btn btn-ghost btn-sm" data-act="cal-next">هفته بعد</button>' +
+      '</div>' +
+      '<div class="cal-grid">';
+
+    days.forEach(function (iso) {
+      var j = C.isoToJ(iso);
+      var items = byDay[iso] || [];
+      var cls = 'cal-day' + (iso === today ? ' today' : '') + (iso === cal.selected ? ' sel' : '');
+      html += '<button class="' + cls + '" data-act="cal-day" data-date="' + iso + '">' +
+        '<span class="cal-wd">' + C.esc(C.faWeekday(iso).charAt(0)) + '</span>' +
+        '<span class="cal-num">' + C.toFa(j.jd) + '</span>' +
+        (items.length ? '<span class="cal-badge">' + C.toFa(items.length) + '</span>' : '') +
+        '</button>';
+    });
+    html += '</div></div>';
+
+    var sel = cal.selected || today;
+    var dayItems = (byDay[sel] || []).slice().sort(function (a, b) {
+      return (a.done ? 1 : 0) - (b.done ? 1 : 0);
+    });
+
+    html += '<div class="section-title"><h3>' + C.faWeekday(sel) + ' ' + C.faDateLong(sel) + '</h3>' +
+      (sel !== today ? '<button class="btn btn-ghost btn-sm" data-act="cal-today">برو به امروز</button>' : '') +
+      '</div>';
+
+    html += '<div class="card"><div class="card-head"><h3>موارد این روز (' + C.toFa(dayItems.length) + ')</h3>' +
+      '<button class="btn btn-primary btn-sm" data-act="new-task" data-date="' + sel + '" data-type="بازدید">+ افزودن پیگیری</button></div>';
+
+    if (dayItems.length) {
+      html += '<div class="timeline">' + dayItems.map(taskItem).join('') + '</div>';
+    } else {
+      html += '<div class="empty">برای این روز بازدید یا جلسه‌ای ثبت نشده است.</div>';
+    }
+    html += '</div>';
+
+    return html;
+  }
+
   /* ---------- tickets ---------- */
   function ticketCard(t) {
     var u = S.rawFind('agents', t.assignedTo);
@@ -1411,7 +1481,7 @@
     dashboard: dashboard, properties: properties, propertyDetail: propertyDetail, clients: clients,
     clientDetail: clientDetail, contracts: contracts, contractDetail: contractDetail, finance: finance,
     tasks: tasks, team: team, tools: tools, settings: settings, pipeline: pipeline, tickets: tickets,
-    reports: reports, exportCSV: exportCSV, notFound: notFound,
+    calendar: calendar, weekStartOf: weekStartOf, reports: reports, exportCSV: exportCSV, notFound: notFound,
     renderPropertyList: renderPropertyList, renderClientList: renderClientList,
     renderContractList: renderContractList, renderTxnList: renderTxnList,
     propertyFields: propertyFields, clientFields: clientFields, activityFields: activityFields,

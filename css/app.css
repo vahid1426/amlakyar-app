@@ -311,6 +311,28 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
 .contract-doc .sign { display: flex; gap: 10px; margin-top: 20px; }
 .contract-doc .sign div { flex: 1; border-top: 1px dashed #b9c7d1; padding-top: 8px; text-align: center; font-size: 12px; color: var(--muted); }
 
+/* ---------- weekly calendar ---------- */
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.cal-title { font-weight: 700; font-size: 13.5px; text-align: center; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-day {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 10px 0 8px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface-2); cursor: pointer; font-family: inherit; color: var(--ink);
+}
+.cal-day .cal-wd { font-size: 11px; color: var(--muted); }
+.cal-day .cal-num { font-size: 15px; font-weight: 700; }
+.cal-day.today { border-color: var(--brand); }
+.cal-day.today .cal-num { color: var(--brand-ink); }
+.cal-day.sel { background: var(--brand); border-color: var(--brand); }
+.cal-day.sel .cal-wd, .cal-day.sel .cal-num { color: #fff; }
+.cal-badge {
+  position: absolute; top: 3px; left: 3px; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 999px; background: var(--gold); color: #fff;
+  font-size: 10px; font-weight: 700; display: grid; place-items: center;
+}
+.cal-day.sel .cal-badge { background: #fff; color: var(--brand-ink); }
+
 /* ---------- advanced search & pipeline ---------- */
 .adv-search { margin: -4px 0 12px; }
 .adv-search > summary {

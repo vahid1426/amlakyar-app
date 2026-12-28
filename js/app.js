@@ -11,6 +11,7 @@
     { page: 'contracts', label: 'قراردادها', icon: '📄' },
     { page: 'finance', label: 'مالی', icon: '💼', perm: 'viewFinance' },
     { page: 'tasks', label: 'پیگیری‌ها', icon: '✅' },
+    { page: 'calendar', label: 'تقویم', icon: '🗓' },
     { page: 'tickets', label: 'تیکت‌ها', icon: '🎫' },
     { page: 'reports', label: 'گزارش‌ها', icon: '📈', perm: 'viewFinance' },
     { page: 'team', label: 'کاربران', icon: '🧑‍💼', perm: 'manageUsers' },
@@ -89,6 +90,7 @@
       case 'contract': html = P.contractDetail(r.id); break;
       case 'finance': html = P.finance(); break;
       case 'tasks': html = P.tasks(); break;
+      case 'calendar': html = P.calendar(); break;
       case 'pipeline': html = P.pipeline(); break;
       case 'tickets': html = P.tickets(); break;
       case 'reports': html = P.reports(); break;
@@ -764,10 +766,18 @@
       /* tasks */
       case 'new-task':
         UI.closeSheet();
-        openTaskForm(null, {
-          clientId: el.getAttribute('data-client') || '',
-          propertyId: el.getAttribute('data-property') || ''
-        });
+        (function () {
+          var preset = {};
+          var cid = el.getAttribute('data-client');
+          var pid = el.getAttribute('data-property');
+          var dt = el.getAttribute('data-date');
+          var tp = el.getAttribute('data-type');
+          if (cid) preset.clientId = cid;
+          if (pid) preset.propertyId = pid;
+          if (dt) preset.dueDate = dt;
+          if (tp) preset.type = tp;
+          openTaskForm(null, preset);
+        })();
         break;
       case 'edit-task': openTaskForm(id); break;
       case 'toggle-task':
@@ -889,6 +899,27 @@
       case 'move-client':
         S.upsert('clients', { id: id, status: el.getAttribute('data-stage') });
         UI.toast('مرحله تغییر کرد', 'ok');
+        render();
+        break;
+
+      /* weekly calendar */
+      case 'cal-prev':
+        F.calendar.weekStart = C.addDaysISO(F.calendar.weekStart || P.weekStartOf(C.todayISO()), -7);
+        F.calendar.selected = F.calendar.weekStart;
+        render();
+        break;
+      case 'cal-next':
+        F.calendar.weekStart = C.addDaysISO(F.calendar.weekStart || P.weekStartOf(C.todayISO()), 7);
+        F.calendar.selected = F.calendar.weekStart;
+        render();
+        break;
+      case 'cal-day':
+        F.calendar.selected = el.getAttribute('data-date');
+        render();
+        break;
+      case 'cal-today':
+        F.calendar.weekStart = P.weekStartOf(C.todayISO());
+        F.calendar.selected = C.todayISO();
         render();
         break;
 
