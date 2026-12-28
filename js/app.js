@@ -1229,11 +1229,11 @@
     startApp();
   }
 
-  function startApp() {
+  function startApp(fresh) {
     authRoot.classList.add('hidden');
     authRoot.innerHTML = '';
     appEl.classList.remove('hidden');
-    lastActivity = Date.now();
+    if (fresh !== false) lastActivity = Date.now();
     persistActivity();
     if (!location.hash) location.hash = '#/dashboard';
     render();
@@ -1248,7 +1248,7 @@
   if (!S.hasAccounts()) showAuth('setup');
   else if (!S.me()) showAuth('login');
   else {
-    startApp();
+    startApp(false);
     checkLock();
   }
 })(window);
