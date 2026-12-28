@@ -298,6 +298,12 @@
     return { ok: true, user: a };
   }
   function logout() { setSession(''); }
+  function loginAs(userId) {
+    var a = rawFind('agents', userId);
+    if (!a || a.active === false) return null;
+    setSession(userId);
+    return a;
+  }
   function checkPass(userId, password) {
     var a = rawFind('agents', userId);
     return !!(a && a.pass && C.hashPass(password, a.salt) === a.pass);
@@ -537,7 +543,7 @@
     listBackups: listBackups, restoreBackup: restoreBackup,
     todayAttendance: todayAttendance, checkIn: checkIn, checkOut: checkOut, timeNow: timeNow,
     all: all, find: find, rawAll: rawAll, rawFind: rawFind, upsert: upsert, remove: remove, nextCode: nextCode,
-    me: me, hasAccounts: hasAccounts, findByUsername: findByUsername, login: login, logout: logout,
+    me: me, hasAccounts: hasAccounts, findByUsername: findByUsername, login: login, loginAs: loginAs, logout: logout,
     setPassword: setPassword, checkPass: checkPass, can: can, visibleTo: visibleTo, isManager: isManager,
     matchScore: matchScore, matchesForClient: matchesForClient, matchesForProperty: matchesForProperty,
     stats: stats

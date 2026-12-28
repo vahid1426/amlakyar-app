@@ -342,6 +342,32 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
 .story-templates { justify-content: center; margin-top: 10px; }
 .story-templates .chip { cursor: pointer; font-family: inherit; }
 
+/* ---------- Jalali date field & picker ---------- */
+.jdate { display: flex; gap: 6px; align-items: center; }
+.jdate input { flex: 1; min-width: 0; direction: rtl; text-align: right; }
+.jdate .btn { flex: 0 0 auto; padding: 10px 12px; }
+.jpick {
+  position: fixed; inset: 0; z-index: 85; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(12, 26, 36, .5);
+}
+.jpick-panel {
+  width: 100%; max-width: 360px; background: var(--surface); border-radius: 20px;
+  padding: 14px; box-shadow: 0 14px 44px rgba(0, 0, 0, .3);
+}
+.jpick-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.jpick-title { font-weight: 700; font-size: 15px; }
+.jpick-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.jpick-wd { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; }
+.jpick-day {
+  padding: 9px 0; border-radius: 10px; border: 1px solid transparent;
+  background: var(--surface-2); font-family: inherit; font-size: 13px; cursor: pointer;
+  color: var(--ink);
+}
+.jpick-day.today { border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
+.jpick-day.sel { background: var(--brand); color: #fff; font-weight: 700; }
+.jpick-foot { display: flex; gap: 8px; margin-top: 12px; }
+.jpick-foot .btn { flex: 1; }
+
 /* ---------- sign in ---------- */
 .auth-root {
   min-height: 100vh; display: grid; place-items: center; padding: 26px 18px;

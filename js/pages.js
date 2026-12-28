@@ -156,7 +156,7 @@
     return [
       { name: 'title', label: 'عنوان پیگیری', type: 'text', required: true, wide: true, placeholder: 'مثلاً تماس مجدد برای بازدید' },
       { name: 'type', label: 'نوع', type: 'select', options: S.ACT_TYPES, required: true },
-      { name: 'dueDate', label: 'تاریخ سررسید', type: 'date', required: true },
+      { name: 'dueDate', label: 'تاریخ سررسید', type: 'jalali', required: true },
       { name: 'clientId', label: 'متقاضی مرتبط', type: 'select', options: clientOptions },
       { name: 'propertyId', label: 'فایل مرتبط', type: 'select', options: propertyOptions },
       { name: 'agentId', label: 'مشاور', type: 'select', options: agentOptions },
@@ -170,9 +170,9 @@
       { name: 'status', label: 'وضعیت', type: 'select', options: S.CONTRACT_STATUS },
       { name: 'propertyId', label: 'فایل ملکی', type: 'select', options: propertyOptions, required: true },
       { name: 'clientId', label: 'متقاضی / خریدار', type: 'select', options: clientOptions },
-      { name: 'date', label: 'تاریخ قرارداد', type: 'date', required: true },
-      { name: 'startDate', label: 'تاریخ شروع (اجاره)', type: 'date' },
-      { name: 'endDate', label: 'تاریخ پایان (اجاره)', type: 'date' },
+      { name: 'date', label: 'تاریخ قرارداد', type: 'jalali', required: true },
+      { name: 'startDate', label: 'تاریخ شروع (اجاره)', type: 'jalali' },
+      { name: 'endDate', label: 'تاریخ پایان (اجاره)', type: 'jalali' },
       { name: 'price', label: 'مبلغ فروش (تومان)', type: 'money' },
       { name: 'deposit', label: 'ودیعه (تومان)', type: 'money' },
       { name: 'rent', label: 'اجاره ماهانه (تومان)', type: 'money' },
@@ -189,8 +189,8 @@
       { name: 'category', label: 'دسته‌بندی', type: 'select', options: S.TXN_CATEGORIES },
       { name: 'title', label: 'عنوان', type: 'text', required: true, wide: true, placeholder: 'مثلاً کمیسیون مبایعه‌نامه پلاک ۱۲' },
       { name: 'amount', label: 'مبلغ (تومان)', type: 'money', required: true },
-      { name: 'date', label: 'تاریخ ثبت', type: 'date', required: true },
-      { name: 'dueDate', label: 'تاریخ سررسید (برای چک)', type: 'date' },
+      { name: 'date', label: 'تاریخ ثبت', type: 'jalali', required: true },
+      { name: 'dueDate', label: 'تاریخ سررسید (برای چک)', type: 'jalali' },
       { name: 'status', label: 'وضعیت', type: 'select', options: ['تسویه', 'در انتظار'] },
       { name: 'note', label: 'توضیحات', type: 'textarea', wide: true }
     ];
@@ -1026,6 +1026,7 @@
       '</div>' +
       '<div class="btn-row no-print mt">' +
       '<button class="btn btn-soft btn-sm" data-act="change-pass">تغییر رمز عبور</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="passkey">' + (u.passkey ? 'ورود با فیس‌آیدی فعال است ✓' : 'فعال‌سازی ورود با فیس‌آیدی / اثر انگشت') + '</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="logout">خروج از حساب</button>' +
       (S.can('manageUsers') ? '<a class="btn btn-ghost btn-sm" href="#/team">مدیریت کاربران</a>' : '') +
       '</div>' +

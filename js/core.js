@@ -75,6 +75,30 @@
   function toJalaali(gy, gm, gd) { return d2j(g2d(gy, gm, gd)); }
   function toGregorian(jy, jm, jd) { return d2g(j2d(jy, jm, jd)); }
 
+  /* Jalali calendar helpers used by the date picker */
+  function jToISO(jy, jm, jd) {
+    var g = toGregorian(jy, jm, jd);
+    return g.gy + '-' + pad2(g.gm) + '-' + pad2(g.gd);
+  }
+  function isoToJ(iso) {
+    var d = parseISO(iso);
+    return toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  function jalaliMonthLength(jy, jm) {
+    if (jm <= 6) return 31;
+    if (jm <= 11) return 30;
+    var g = toGregorian(jy, 12, 30);
+    var back = toJalaali(g.gy, g.gm, g.gd);
+    return (back.jy === jy && back.jm === 12 && back.jd === 30) ? 30 : 29;
+  }
+  function parseJalaliText(text) {
+    var parts = toEn(text).replace(/[^\d]+/g, '/').split('/').filter(Boolean).map(Number);
+    if (parts.length !== 3) return '';
+    var jy = parts[0], jm = parts[1], jd = parts[2];
+    if (jy < 1200 || jy > 1700 || jm < 1 || jm > 12 || jd < 1 || jd > jalaliMonthLength(jy, jm)) return '';
+    return jToISO(jy, jm, jd);
+  }
+
   /* ---------- formatting ---------- */
   function toFa(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[0-9]/g, function (d) { return FA_DIGITS[+d]; });
@@ -262,6 +286,7 @@
     faDate: faDate, faDateLong: faDateLong, faWeekday: faWeekday, relDay: relDay,
     daysDiff: daysDiff, monthKey: monthKey, monthLabel: monthLabel,
     toJalaali: toJalaali, toGregorian: toGregorian, faWords: faWords,
+    jToISO: jToISO, isoToJ: isoToJ, jalaliMonthLength: jalaliMonthLength, parseJalaliText: parseJalaliText,
     makeSalt: makeSalt, hashPass: hashPass,
     uid: uid, esc: esc, clone: clone, telLink: telLink, initials: initials, sep: sep
   };

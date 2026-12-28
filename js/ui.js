@@ -80,6 +80,11 @@
       html += '</div>';
     } else if (f.type === 'check') {
       html += '<div class="checks"><label class="' + (val ? 'on' : '') + '"><input type="checkbox" id="' + id + '" name="' + f.name + '"' + (val ? ' checked' : '') + '>' + C.esc(f.checkLabel || 'بله') + '</label></div>';
+    } else if (f.type === 'jalali') {
+      html += '<div class="jdate">' +
+        '<input type="text" inputmode="numeric" id="' + id + '" name="' + f.name + '" value="' + (val ? C.faDate(val) : '') + '" data-iso="' + C.esc(val || '') + '" placeholder="۱۴۰۳/۰۵/۱۲" readonly>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-jpick="' + f.name + '" data-jtarget="' + id + '">📅</button>' +
+        '</div>';
     } else if (f.type === 'date') {
       html += '<input type="date" id="' + id + '" name="' + f.name + '" value="' + C.esc(val || '') + '">';
     } else if (f.type === 'number' || f.type === 'money') {
@@ -103,6 +108,9 @@
       } else if (f.type === 'number' || f.type === 'money') {
         var inp = form.querySelector('[name="' + f.name + '"]');
         out[f.name] = C.num(inp ? inp.value : 0);
+      } else if (f.type === 'jalali') {
+        var jEl = form.querySelector('[name="' + f.name + '"]');
+        out[f.name] = jEl ? (jEl.getAttribute('data-iso') || '') : '';
       } else {
         var input = form.querySelector('[name="' + f.name + '"]');
         out[f.name] = input ? String(input.value || '').trim() : '';
@@ -146,6 +154,20 @@
           }
           var res = opts.onSubmit ? opts.onSubmit(data) : undefined;
           if (res !== false) closeSheet();
+        });
+        sheet.querySelectorAll('[data-jpick]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var input = sheet.querySelector('#' + b.getAttribute('data-jtarget'));
+            openJDatePicker({
+              value: input ? input.getAttribute('data-iso') : '',
+              clearable: true,
+              onPick: function (iso) {
+                if (!input) return;
+                input.setAttribute('data-iso', iso);
+                input.value = iso ? C.faDate(iso) : '';
+              }
+            });
+          });
         });
         var first = form.querySelector('input,select,textarea');
         if (first && !opts.noAutoFocus && window.innerWidth > 700) first.focus();
@@ -246,8 +268,78 @@
     }
   }
 
+  /* ---------- Jalali date picker ---------- */
+  function closeJDatePicker() {
+    var old = document.querySelector('.jpick');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function openJDatePicker(opts) {
+    closeJDatePicker();
+    var start = opts.value ? C.isoToJ(opts.value) : C.isoToJ(C.todayISO());
+    var view = { jy: start.jy, jm: start.jm };
+
+    var wrap = document.createElement('div');
+    wrap.className = 'jpick';
+    wrap.innerHTML = '<div class="jpick-panel" role="dialog" aria-label="انتخاب تاریخ"></div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) closeJDatePicker(); });
+    var panel = wrap.querySelector('.jpick-panel');
+
+    function render() {
+      var firstIso = C.jToISO(view.jy, view.jm, 1);
+      var lead = (C.parseISO(firstIso).getDay() + 1) % 7;
+      var len = C.jalaliMonthLength(view.jy, view.jm);
+      var todayIso = C.todayISO();
+
+      var html = '<div class="jpick-head">' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-jnav="prev">ماه قبل</button>' +
+        '<div class="jpick-title">' + C.J_MONTHS[view.jm - 1] + ' ' + C.toFa(view.jy) + '</div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-jnav="next">ماه بعد</button>' +
+        '</div><div class="jpick-grid">';
+      ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach(function (d) {
+        html += '<div class="jpick-wd">' + d + '</div>';
+      });
+      for (var i = 0; i < lead; i++) html += '<div></div>';
+      for (var d = 1; d <= len; d++) {
+        var iso = C.jToISO(view.jy, view.jm, d);
+        var cls = 'jpick-day' + (iso === opts.value ? ' sel' : '') + (iso === todayIso ? ' today' : '');
+        html += '<button type="button" class="' + cls + '" data-jday="' + iso + '">' + C.toFa(d) + '</button>';
+      }
+      html += '</div><div class="jpick-foot">' +
+        '<button type="button" class="btn btn-soft btn-sm" data-jtoday>امروز</button>' +
+        (opts.clearable ? '<button type="button" class="btn btn-ghost btn-sm" data-jnone>بدون تاریخ</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-jclose>بستن</button>' +
+        '</div>';
+      panel.innerHTML = html;
+    }
+
+    panel.addEventListener('click', function (e) {
+      var t = e.target.closest('button');
+      if (!t) return;
+      if (t.hasAttribute('data-jclose')) { closeJDatePicker(); return; }
+      if (t.hasAttribute('data-jtoday')) { closeJDatePicker(); if (opts.onPick) opts.onPick(C.todayISO()); return; }
+      if (t.hasAttribute('data-jnone')) { closeJDatePicker(); if (opts.onPick) opts.onPick(''); return; }
+      if (t.hasAttribute('data-jday')) { closeJDatePicker(); if (opts.onPick) opts.onPick(t.getAttribute('data-jday')); return; }
+      var nav = t.getAttribute('data-jnav');
+      if (nav === 'prev') {
+        view.jm -= 1;
+        if (view.jm < 1) { view.jm = 12; view.jy -= 1; }
+      } else if (nav === 'next') {
+        view.jm += 1;
+        if (view.jm > 12) { view.jm = 1; view.jy += 1; }
+      } else {
+        return;
+      }
+      render();
+    });
+
+    render();
+  }
+
   global.UI = {
     toast: toast, openSheet: openSheet, closeSheet: closeSheet, openForm: openForm,
-    sheetMessage: sheetMessage, confirm: confirm, pickImage: pickImage, copyText: copyText
+    sheetMessage: sheetMessage, confirm: confirm, pickImage: pickImage, copyText: copyText,
+    openJDatePicker: openJDatePicker
   };
 })(window);

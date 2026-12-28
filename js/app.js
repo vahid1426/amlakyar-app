@@ -428,7 +428,7 @@
       fields: [
         { name: 'clientId', label: 'متقاضی', type: 'select', options: P.clientOptions(), required: true },
         { name: 'propertyId', label: 'فایل ملکی', type: 'select', options: P.propertyOptions(), required: true },
-        { name: 'date', label: 'تاریخ بازدید', type: 'date', required: true },
+        { name: 'date', label: 'تاریخ بازدید', type: 'jalali', required: true },
         { name: 'time', label: 'ساعت', type: 'text', placeholder: 'مثلاً 17:30' },
         { name: 'agentId', label: 'مشاور', type: 'select', options: P.agentOptions() },
         { name: 'status', label: 'وضعیت', type: 'select', options: ['در انتظار', 'تایید شده', 'انجام شده', 'لغو شده'] },
@@ -945,6 +945,9 @@
 
       /* settings */
       case 'edit-districts': openDistricts(); break;
+      case 'passkey':
+        registerPasskey(S.me());
+        break;
       case 'restore-backup':
         (function (date) {
           UI.confirm('اطلاعات به نسخهٔ ' + C.faDate(date) + ' برگردد؟ تغییرات بعد از آن تاریخ از دست می‌رود.', function () {
@@ -986,37 +989,123 @@
   function showAuth(mode) {
     appEl.classList.add('hidden');
     authRoot.classList.remove('hidden');
+    var pkUser = passkeyUser();
+
     if (mode === 'setup') {
       authRoot.innerHTML = authCard(
         'راه‌اندازی اولیه',
         'اولین حساب مدیر دفتر را بسازید؛ بعد از ورود می‌توانید برای همکاران کاربر و رمز عبور بسازید و دسترسی هر کدام را تعیین کنید.',
-        '<div class="field"><label>نام و نام خانوادگی</label><input id="auName" type="text" placeholder="مثلاً سارا محمدی"></div>' +
-        '<div class="field"><label>نام کاربری</label><input id="auUser" type="text" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="admin"></div>' +
-        '<div class="field"><label>رمز عبور</label><input id="auPass" type="password" autocomplete="new-password" placeholder="حداقل ۴ کاراکتر"></div>' +
-        '<div class="field"><label>تکرار رمز عبور</label><input id="auPass2" type="password" autocomplete="new-password"></div>' +
-        '<button type="button" class="btn btn-primary btn-block mt" id="auSubmit">ساخت حساب و ورود</button>'
+        '<form id="authForm" autocomplete="on">' +
+        '<div class="field"><label for="auName">نام و نام خانوادگی</label>' +
+        '<input id="auName" name="name" type="text" autocomplete="name" placeholder="مثلاً سارا محمدی"></div>' +
+        '<div class="field"><label for="auUser">نام کاربری</label>' +
+        '<input id="auUser" name="username" type="text" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="admin"></div>' +
+        '<div class="field"><label for="auPass">رمز عبور</label>' +
+        '<input id="auPass" name="new-password" type="password" autocomplete="new-password" placeholder="حداقل ۴ کاراکتر"></div>' +
+        '<div class="field"><label for="auPass2">تکرار رمز عبور</label>' +
+        '<input id="auPass2" name="confirm-password" type="password" autocomplete="new-password"></div>' +
+        '<button type="submit" class="btn btn-primary btn-block mt" id="auSubmit">ساخت حساب و ورود</button>' +
+        '</form>'
       );
-      document.getElementById('auSubmit').addEventListener('click', doSetup);
-      bindEnter(['auName', 'auUser', 'auPass', 'auPass2'], doSetup);
+      document.getElementById('authForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        doSetup();
+      });
     } else {
       authRoot.innerHTML = authCard(
         C.esc(S.db.office.name || 'املاک‌یار'),
-        'برای ورود، نام کاربری و رمز عبور خود را وارد کنید.',
-        '<div class="field"><label>نام کاربری</label><input id="auUser" type="text" dir="ltr" autocapitalize="off" autocomplete="username"></div>' +
-        '<div class="field"><label>رمز عبور</label><input id="auPass" type="password" autocomplete="current-password"></div>' +
-        '<button type="button" class="btn btn-primary btn-block mt" id="auSubmit">ورود به برنامه</button>'
+        'برای ورود، نام کاربری و رمز عبور خود را وارد کنید. آیکون کلید بالای صفحه‌کلید، رمز ذخیره‌شده در «رمزهای اپل» را با فیس‌آیدی یا اثر انگشت پر می‌کند.',
+        '<form id="authForm" autocomplete="on">' +
+        '<div class="field"><label for="auUser">نام کاربری</label>' +
+        '<input id="auUser" name="username" type="text" dir="ltr" autocapitalize="off" autocomplete="username"></div>' +
+        '<div class="field"><label for="auPass">رمز عبور</label>' +
+        '<input id="auPass" name="password" type="password" autocomplete="current-password"></div>' +
+        '<button type="submit" class="btn btn-primary btn-block mt" id="auSubmit">ورود به برنامه</button>' +
+        (pkUser ? '<button type="button" class="btn btn-soft btn-block mt" id="auBio">ورود با فیس‌آیدی / اثر انگشت — ' + C.esc(pkUser.name) + '</button>' : '') +
+        '</form>'
       );
-      document.getElementById('auSubmit').addEventListener('click', doLogin);
-      bindEnter(['auUser', 'auPass'], doLogin);
+      document.getElementById('authForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        doLogin();
+      });
+      var bioBtn = document.getElementById('auBio');
+      if (bioBtn) bioBtn.addEventListener('click', function () { doBiometric(pkUser); });
     }
     var first = authRoot.querySelector('input');
     if (first && window.innerWidth > 700) first.focus();
   }
 
-  function bindEnter(ids, fn) {
-    ids.forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') fn(); });
+  /* ---------- passkey (Face ID / Touch ID) ---------- */
+  function b64url(buf) {
+    var bytes = new Uint8Array(buf), s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function fromB64url(str) {
+    var s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function bioSupported() {
+    return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && window.isSecureContext);
+  }
+  function passkeyUser() {
+    var last = '';
+    try { last = localStorage.getItem('amlakyar.passkey.last') || ''; } catch (e) { }
+    var list = S.rawAll('agents').filter(function (a) { return a.passkey && a.active !== false; });
+    if (last) {
+      for (var i = 0; i < list.length; i++) if (list[i].id === last) return list[i];
+    }
+    return list[0] || null;
+  }
+  function registerPasskey(user) {
+    if (!bioSupported()) {
+      UI.toast('این مرورگر ورود با فیس‌آیدی را پشتیبانی نمی‌کند', 'err');
+      return;
+    }
+    var challenge = new Uint8Array(32);
+    crypto.getRandomValues(challenge);
+    var userId = new Uint8Array(16);
+    crypto.getRandomValues(userId);
+    navigator.credentials.create({
+      publicKey: {
+        challenge: challenge,
+        rp: { name: (S.db.office && S.db.office.name) || 'املاک‌یار', id: location.hostname },
+        user: { id: userId, name: user.username || user.name, displayName: user.name || 'کاربر' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        timeout: 60000,
+        attestation: 'none'
+      }
+    }).then(function (cred) {
+      S.upsert('agents', { id: user.id, passkey: b64url(cred.rawId) });
+      try { localStorage.setItem('amlakyar.passkey.last', user.id); } catch (e) { }
+      UI.toast('ورود با فیس‌آیدی / اثر انگشت فعال شد', 'ok');
+      render();
+    }).catch(function (err) {
+      UI.toast('فعال‌سازی انجام نشد' + (err && err.name === 'NotAllowedError' ? ' (لغو شد)' : ''), 'err');
+    });
+  }
+  function doBiometric(user) {
+    if (!user || !user.passkey) return;
+    var challenge = new Uint8Array(32);
+    crypto.getRandomValues(challenge);
+    navigator.credentials.get({
+      publicKey: {
+        challenge: challenge,
+        allowCredentials: [{ type: 'public-key', id: fromB64url(user.passkey), transports: ['internal'] }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    }).then(function () {
+      S.loginAs(user.id);
+      try { localStorage.setItem('amlakyar.passkey.last', user.id); } catch (e) { }
+      startApp();
+    }).catch(function () {
+      UI.toast('تأیید هویت انجام نشد؛ با رمز عبور وارد شوید', 'err');
     });
   }
 
