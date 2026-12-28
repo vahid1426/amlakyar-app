@@ -1050,6 +1050,16 @@
       (S.can('editOffice') ? '<div class="btn-row no-print mt"><button class="btn btn-ghost btn-sm" data-act="edit-districts">تعیین محله‌ها</button></div>' : '') +
       '</div>';
 
+    var lockV = (o.autoLockMin === undefined || o.autoLockMin === null) ? 1 : o.autoLockMin;
+    html += '<div class="card"><div class="card-head"><h3>قفل خودکار</h3></div>' +
+      '<div class="field"><label for="lockMin">پس از چند دقیقه بی‌کاری برنامه قفل شود؟</label>' +
+      '<select id="lockMin">' +
+      [['1', '۱ دقیقه'], ['3', '۳ دقیقه'], ['5', '۵ دقیقه'], ['15', '۱۵ دقیقه'], ['30', '۳۰ دقیقه'], ['0', 'خاموش']].map(function (p) {
+        return '<option value="' + p[0] + '"' + (String(lockV) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<p class="muted" style="margin-bottom:0">در حالت قفل، برای ورود مجدد رمز عبور یا فیس‌آیدی / اثر انگشت لازم است.</p></div>';
+
     html += '<div class="card"><div class="card-head"><h3>پشتیبان‌گیری و بازیابی</h3></div>' +
       '<p class="muted">اطلاعات این برنامه فقط روی همین مرورگر ذخیره می‌شود. برای اطمینان، فایل پشتیبان بگیرید.</p>' +
       '<div class="btn-row">' +

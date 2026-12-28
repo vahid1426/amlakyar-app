@@ -147,6 +147,14 @@
       bind('finStatus', function (v) { F.finance.status = v; P.renderTxnList(); });
     }
     if (r.page === 'tools') bindTools();
+    if (r.page === 'settings') {
+      bind('lockMin', function (v) {
+        S.db.office.autoLockMin = C.num(v);
+        S.save();
+        lastActivity = Date.now();
+        UI.toast('تنظیم قفل خودکار ذخیره شد', 'ok');
+      });
+    }
   }
 
   function bind(id, cb) {
@@ -1089,7 +1097,7 @@
       UI.toast('فعال‌سازی انجام نشد' + (err && err.name === 'NotAllowedError' ? ' (لغو شد)' : ''), 'err');
     });
   }
-  function doBiometric(user) {
+  function doBiometric(user, onDone) {
     if (!user || !user.passkey) return;
     var challenge = new Uint8Array(32);
     crypto.getRandomValues(challenge);
@@ -1103,11 +1111,97 @@
     }).then(function () {
       S.loginAs(user.id);
       try { localStorage.setItem('amlakyar.passkey.last', user.id); } catch (e) { }
-      startApp();
+      if (onDone) onDone(); else startApp();
     }).catch(function () {
       UI.toast('تأیید هویت انجام نشد؛ با رمز عبور وارد شوید', 'err');
     });
   }
+
+  /* ---------- auto lock after inactivity ---------- */
+  var lastActivity = Date.now();
+  var locked = false;
+
+  function lockMinutes() {
+    var v = S.db.office ? S.db.office.autoLockMin : 1;
+    if (v === undefined || v === null || v === '') return 1;
+    return C.num(v);
+  }
+
+  var lastPersist = 0;
+
+  function persistActivity() {
+    try { localStorage.setItem('amlakyar.lastactivity', String(lastActivity)); } catch (e) { }
+    lastPersist = Date.now();
+  }
+
+  function touchActivity() {
+    if (locked) return;
+    lastActivity = Date.now();
+    if (Date.now() - lastPersist > 10000) persistActivity();
+  }
+
+  function lockNow() {
+    var u = S.me();
+    if (!u || locked) return;
+    locked = true;
+    persistActivity();
+    UI.closeSheet();
+    var hasBio = !!u.passkey;
+    authRoot.classList.remove('hidden');
+    appEl.classList.add('hidden');
+    authRoot.innerHTML = authCard(
+      'برنامه قفل شد',
+      'برای ادامه، رمز عبور «' + C.esc(u.name) + '» را وارد کن' + (hasBio ? ' یا از فیس‌آیدی / اثر انگشت استفاده کن.' : '.'),
+      '<form id="lockForm" autocomplete="on">' +
+      '<input type="text" name="username" autocomplete="username" value="' + C.esc(u.username || '') + '" style="position:absolute;opacity:0;height:1px;width:1px">' +
+      '<div class="field"><label for="lkPass">رمز عبور</label>' +
+      '<input id="lkPass" name="password" type="password" autocomplete="current-password"></div>' +
+      '<button type="submit" class="btn btn-primary btn-block mt">باز کردن</button>' +
+      (hasBio ? '<button type="button" class="btn btn-soft btn-block mt" id="lkBio">باز کردن با فیس‌آیدی / اثر انگشت</button>' : '') +
+      '<button type="button" class="btn btn-ghost btn-block mt" id="lkOut">خروج از حساب</button>' +
+      '</form>'
+    );
+    var form = document.getElementById('lockForm');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pass = document.getElementById('lkPass').value;
+      if (!S.checkPass(u.id, pass)) { UI.toast('رمز عبور اشتباه است', 'err'); return; }
+      unlockNow();
+    });
+    var bio = document.getElementById('lkBio');
+    if (bio) bio.addEventListener('click', function () { doBiometric(u, unlockNow); });
+    document.getElementById('lkOut').addEventListener('click', function () {
+      S.logout();
+      locked = false;
+      showAuth('login');
+    });
+  }
+
+  function unlockNow() {
+    locked = false;
+    lastActivity = Date.now();
+    persistActivity();
+    authRoot.classList.add('hidden');
+    authRoot.innerHTML = '';
+    appEl.classList.remove('hidden');
+    render();
+  }
+
+  function checkLock() {
+    if (locked) return;
+    if (!S.me()) return;
+    var mins = lockMinutes();
+    if (!mins) return;
+    if (Date.now() - lastActivity >= mins * 60000) lockNow();
+  }
+
+  ['click', 'keydown', 'touchstart', 'scroll', 'input'].forEach(function (evt) {
+    document.addEventListener(evt, touchActivity, true);
+  });
+  setInterval(checkLock, 4000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkLock();
+  });
 
   function doSetup() {
     var name = document.getElementById('auName').value.trim();
@@ -1139,13 +1233,22 @@
     authRoot.classList.add('hidden');
     authRoot.innerHTML = '';
     appEl.classList.remove('hidden');
+    lastActivity = Date.now();
+    persistActivity();
     if (!location.hash) location.hash = '#/dashboard';
     render();
   }
 
   /* ---------- boot ---------- */
   S.load();
+  try {
+    var savedActivity = parseInt(localStorage.getItem('amlakyar.lastactivity') || '0', 10);
+    if (savedActivity) lastActivity = savedActivity;
+  } catch (e) { }
   if (!S.hasAccounts()) showAuth('setup');
   else if (!S.me()) showAuth('login');
-  else startApp();
+  else {
+    startApp();
+    checkLock();
+  }
 })(window);
