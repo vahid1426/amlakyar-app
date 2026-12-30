@@ -1061,6 +1061,15 @@
       '</select></div>' +
       '<p class="muted" style="margin-bottom:0">در حالت قفل، برای ورود مجدد رمز عبور یا فیس‌آیدی / اثر انگشت لازم است.</p></div>';
 
+    html += '<div class="card"><div class="card-head"><h3>ربات تلگرام</h3>' +
+      (S.can('editOffice') ? '<button class="btn btn-soft btn-sm" data-act="edit-bot">تنظیم</button>' : '') + '</div>' +
+      '<div class="kv">' +
+      kv('نام کاربری ربات', o.botUsername ? '<a class="ltr" target="_blank" rel="noopener" href="https://t.me/' + C.esc(String(o.botUsername).replace(/^@/, '')) + '">@' + C.esc(String(o.botUsername).replace(/^@/, '')) + '</a>' : '—') +
+      kv('آدرس سرور ربات', o.botApiBase ? '<span class="ltr">' + C.esc(o.botApiBase) + '</span>' : '—') +
+      '</div>' +
+      (o.botApiBase ? '<div class="btn-row no-print mt"><button class="btn btn-primary btn-sm" data-act="import-bot">دریافت فایل‌های جدید از ربات</button></div>' : '') +
+      '<p class="muted" style="margin-bottom:0">مردم فایل ملک خود را در ربات تلگرام ثبت می‌کنند؛ پس از تأیید، با این دکمه وارد سامانه می‌شوند.</p></div>';
+
     html += '<div class="card"><div class="card-head"><h3>پشتیبان‌گیری و بازیابی</h3></div>' +
       '<p class="muted">اطلاعات این برنامه فقط روی همین مرورگر ذخیره می‌شود. برای اطمینان، فایل پشتیبان بگیرید.</p>' +
       '<div class="btn-row">' +

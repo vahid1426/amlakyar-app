@@ -370,6 +370,77 @@
     });
   }
 
+  /* ---------- telegram bot ---------- */
+  function openBotForm() {
+    UI.openForm({
+      title: 'تنظیم ربات تلگرام',
+      subtitle: 'نام کاربری ربات و آدرس سروری که ربات را اجرا می‌کند (مثل آدرس پیش‌نمایش یا دامنهٔ منتشرشده).',
+      fields: [
+        { name: 'botUsername', label: 'نام کاربری ربات در تلگرام', type: 'text', placeholder: 'مثلاً amlak_bot' },
+        { name: 'botApiBase', label: 'آدرس سرور ربات', type: 'text', wide: true, placeholder: 'https://example.com' }
+      ],
+      values: { botUsername: S.db.office.botUsername || '', botApiBase: S.db.office.botApiBase || '' },
+      submitLabel: 'ذخیره',
+      onSubmit: function (data) {
+        S.db.office.botUsername = String(data.botUsername || '').replace(/^@/, '').trim();
+        S.db.office.botApiBase = String(data.botApiBase || '').replace(/\/+$/, '').trim();
+        S.save();
+        UI.toast('تنظیم ربات ذخیره شد', 'ok');
+        render();
+      }
+    });
+  }
+
+  function importFromBot() {
+    var base = String(S.db.office.botApiBase || '').replace(/\/+$/, '');
+    if (!base) { UI.toast('اول آدرس سرور ربات را تنظیم کن', 'err'); return; }
+    UI.toast('در حال دریافت از ربات…');
+    fetch(base + '/api/properties')
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var items = (data && data.items) || [];
+        var seen = {};
+        S.rawAll('properties').forEach(function (p) { if (p.tgId) seen[p.tgId] = true; });
+        var added = 0;
+        items.forEach(function (it) {
+          if (seen[it.id]) return;
+          S.upsert('properties', {
+            tgId: it.id,
+            code: it.code || '',
+            deal: it.deal || 'فروش',
+            type: it.type || 'آپارتمان',
+            status: 'فعال',
+            visibility: 'شخصی',
+            city: S.db.office.city || 'تهران',
+            district: it.district || '',
+            address: '',
+            area: C.num(it.area),
+            rooms: C.num(it.rooms),
+            price: C.num(it.price),
+            deposit: C.num(it.deposit),
+            rent: C.num(it.rent),
+            ownerName: it.ownerName || '',
+            ownerPhone: it.ownerPhone || '',
+            features: [],
+            note: (it.note || '') + (it.tgUser ? '\n— ثبت‌شده در ربات تلگرام توسط ' + it.tgUser : ''),
+            images: (it.photos || []).map(function (u) { return /^https?:/.test(u) ? u : base + u; }),
+            agentId: (S.me() || {}).id
+          });
+          added++;
+        });
+        if (added) {
+          UI.toast(C.toFa(added) + ' فایل از ربات اضافه شد', 'ok');
+          go('/properties');
+        } else {
+          UI.toast('فایل جدیدی در ربات نبود', 'ok');
+        }
+        render();
+      })
+      .catch(function () {
+        UI.toast('اتصال به سرور ربات برقرار نشد', 'err');
+      });
+  }
+
   function openOfficeForm() {
     UI.openForm({
       title: 'مشخصات دفتر املاک',
@@ -984,6 +1055,8 @@
 
       /* settings */
       case 'edit-districts': openDistricts(); break;
+      case 'edit-bot': openBotForm(); break;
+      case 'import-bot': importFromBot(); break;
       case 'passkey':
         registerPasskey(S.me());
         break;
