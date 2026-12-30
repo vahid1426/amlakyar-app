@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
@@ -623,14 +624,95 @@ async function handleCallback(cq) {
   }
 }
 
+/* ---------------- serverless (webhook) mode ---------------- */
+const WEBHOOK_PATH = '/api/telegram/webhook';
+let webhookActive = false;
+let selfBase = '';
+let lastWebhookTry = 0;
+
+function rememberHost(req) {
+  try {
+    const proto = String((req.headers['x-forwarded-proto'] || 'https').split(',')[0]).trim() || 'https';
+    const host = String((req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0]).trim();
+    if (!host || /localhost|127\.0\.0\.1/.test(host)) return '';
+    const base = proto + '://' + host;
+    if (base !== selfBase) {
+      selfBase = base;
+      ensureWebhook(true).catch(() => { });
+    }
+    return base;
+  } catch (e) { return ''; }
+}
+
+async function ensureWebhook(force) {
+  if (!TOKEN || !selfBase) return false;
+  if (!force && Date.now() - lastWebhookTry < 60000) return webhookActive;
+  lastWebhookTry = Date.now();
+  const wantUrl = selfBase + WEBHOOK_PATH;
+  try {
+    const info = await tg('getWebhookInfo', {});
+    if (info.ok && info.result && info.result.url === wantUrl) {
+      webhookActive = true;
+      return true;
+    }
+    const meta = await getMeta();
+    const secret = meta.webhookSecret || crypto.randomBytes(16).toString('hex');
+    const r = await tg('setWebhook', {
+      url: wantUrl,
+      secret_token: secret,
+      allowed_updates: ['message', 'callback_query'],
+      drop_pending_updates: false
+    });
+    if (r.ok) {
+      meta.webhookSecret = secret;
+      meta.webhookUrl = wantUrl;
+      await saveMeta(meta);
+      webhookActive = true;
+      console.log('Webhook set:', wantUrl);
+      return true;
+    }
+    console.error('setWebhook failed:', r.description || r.error_code);
+  } catch (e) {
+    console.error('ensureWebhook:', e.message);
+  }
+  return false;
+}
+
+/* if Telegram cannot reach the webhook (e.g. a proxy login redirect), fall back to polling */
+async function webhookWatchdog() {
+  if (!TOKEN) return;
+  while (true) {
+    await new Promise(r => setTimeout(r, 45000));
+    if (!webhookActive) continue;
+    try {
+      const info = await tg('getWebhookInfo', {});
+      const r = info && info.result;
+      if (!info.ok || !r) continue;
+      const recentError = r.last_error_date && (Math.floor(Date.now() / 1000) - r.last_error_date < 900);
+      if (recentError && r.last_error_message) {
+        await tg('deleteWebhook', { drop_pending_updates: false });
+        webhookActive = false;
+        lastWebhookTry = Date.now() + 10 * 60000;
+        console.log('Webhook unreachable (' + r.last_error_message + ') — switched to polling');
+      }
+    } catch (e) { }
+  }
+}
+
 async function pollLoop() {
   if (!TOKEN || polling) return;
   polling = true;
   console.log('Bot polling started');
   while (true) {
+    if (webhookActive) { await new Promise(r => setTimeout(r, 30000)); continue; }
     try {
       const r = await fetch(API + 'getUpdates?timeout=25&offset=' + offset + '&allowed_updates=' + encodeURIComponent(JSON.stringify(['message', 'callback_query'])));
       const data = await r.json();
+      if (!data.ok && data.error_code === 409) {
+        /* webhook is set on another instance — stand down */
+        webhookActive = true;
+        console.log('Polling paused: webhook is active');
+      }
       if (data.ok && Array.isArray(data.result) && data.result.length) {
         for (const upd of data.result) {
           offset = upd.update_id + 1;
@@ -661,10 +743,43 @@ function json(res, code, obj) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = decodeURIComponent(url.pathname);
+  rememberHost(req);
+
+  if (p === WEBHOOK_PATH && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 2000000) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        const meta = await getMeta();
+        const given = req.headers['x-telegram-bot-api-secret-token'] || '';
+        if (meta.webhookSecret && given && given !== meta.webhookSecret) {
+          res.writeHead(401, { 'Content-Type': 'text/plain' });
+          return res.end('no');
+        }
+        const upd = JSON.parse(body || '{}');
+        webhookActive = true;
+        if (upd.update_id) {
+          try { await handleUpdate(upd); } catch (e) { console.error('update error', e); }
+        }
+      } catch (e) { console.error('webhook error', e); }
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('ok');
+    });
+    return;
+  }
 
   if (p.startsWith('/api/')) {
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }); return res.end(); }
-    if (p === '/api/health') return json(res, 200, { ok: true, bot: !!TOKEN, store: (REDIS_URL && REDIS_TOKEN) ? 'redis' : 'memory', publicUrl: PUBLIC_URL });
+    if (p === '/api/health') {
+      const meta = await getMeta();
+      return json(res, 200, {
+        ok: true, bot: !!TOKEN,
+        mode: webhookActive ? 'webhook' : 'polling',
+        store: (REDIS_URL && REDIS_TOKEN) ? 'redis' : 'memory',
+        publicUrl: PUBLIC_URL, self: selfBase || null,
+        webhook: meta.webhookUrl || null
+      });
+    }
     if (p === '/api/properties') {
       try {
         const list = await getProps();
@@ -719,5 +834,13 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('Amlakyar server on ' + PORT + ' | bot:' + (TOKEN ? 'on' : 'off') + ' | store:' + ((REDIS_URL && REDIS_TOKEN) ? 'redis' : 'memory'));
-  pollLoop().catch(e => console.error('poll error', e));
+  webhookWatchdog().catch(() => { });
+  if (TOKEN && process.env.WEBHOOK_BASE) {
+    selfBase = siteBase(process.env.WEBHOOK_BASE);
+    ensureWebhook(true)
+      .then(ok => { if (!ok) pollLoop(); })
+      .catch(() => pollLoop());
+  } else {
+    pollLoop();
+  }
 });
