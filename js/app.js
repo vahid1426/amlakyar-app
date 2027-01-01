@@ -156,6 +156,23 @@
         lastActivity = Date.now();
         UI.toast('تنظیم قفل خودکار ذخیره شد', 'ok');
       });
+      bind('rentReminderDay', function (v) {
+        S.db.office.rentReminderDay = C.num(v);
+        S.save();
+        var n = runRentReminders();
+        UI.toast(n ? C.toFa(n) + ' یادآور ساخته شد' : 'تنظیم ذخیره شد', 'ok');
+        render();
+      });
+      var rentChk = document.getElementById('rentReminderOn');
+      if (rentChk) {
+        rentChk.addEventListener('change', function () {
+          S.db.office.rentReminderOn = rentChk.checked;
+          S.save();
+          if (rentChk.checked) runRentReminders();
+          UI.toast('تنظیم ذخیره شد', 'ok');
+          render();
+        });
+      }
     }
   }
 
@@ -259,6 +276,7 @@
         if (ct) data.id = ct.id;
         autoCommission(data);
         S.upsert('contracts', data);
+        try { runRentReminders(); } catch (e) { }
         if (!ct && data.propertyId) {
           var p = S.find('properties', data.propertyId);
           if (p && p.status === 'فعال' && (data.kind === 'مبایعه‌نامه' || data.kind === 'اجاره‌نامه')) {
@@ -368,6 +386,43 @@
         UI.toast('رمز عبور تغییر کرد', 'ok');
       }
     });
+  }
+
+  /* ---------- monthly rent reminders ---------- */
+  function runRentReminders() {
+    var o = S.db.office || {};
+    if (o.rentReminderOn === false) return 0;
+    var day = Math.min(Math.max(C.num(o.rentReminderDay) || 1, 1), 28);
+    var today = C.todayISO();
+    var j = C.isoToJ(today);
+    var month = C.monthKey(today);
+    var due = C.jToISO(j.jy, j.jm, Math.min(day, C.jalaliMonthLength(j.jy, j.jm)));
+    var created = 0;
+    S.rawAll('contracts').forEach(function (ct) {
+      if (ct.kind !== 'اجاره‌نامه') return;
+      if (ct.status === 'فسخ') return;
+      var key = ct.id + '@' + month;
+      var exists = S.rawAll('activities').some(function (a) { return a.autoKey === key; });
+      if (exists) return;
+      if (ct.endDate && ct.endDate < due) return;
+      if (ct.startDate && ct.startDate > due) return;
+      var p = S.rawFind('properties', ct.propertyId);
+      var c = S.rawFind('clients', ct.clientId);
+      S.upsert('activities', {
+        title: 'دریافت اجاره ماهانه — ' + (p ? (p.type + ' ' + p.district + ' (' + p.code + ')') : (ct.code || '')),
+        type: 'پیگیری',
+        dueDate: due,
+        done: false,
+        clientId: ct.clientId || '',
+        propertyId: ct.propertyId || '',
+        agentId: ct.agentId || (S.me() || {}).id,
+        note: 'اجاره ماهانه: ' + (C.num(ct.rent) ? C.money(ct.rent) : '—') + (c ? ' • مستأجر: ' + c.name : ''),
+        auto: 'rent',
+        autoKey: key
+      });
+      created++;
+    });
+    return created;
   }
 
   /* ---------- telegram bot ---------- */
@@ -1288,6 +1343,7 @@
     authRoot.classList.add('hidden');
     authRoot.innerHTML = '';
     appEl.classList.remove('hidden');
+    try { runRentReminders(); } catch (e) { }
     render();
   }
 
@@ -1339,6 +1395,7 @@
     appEl.classList.remove('hidden');
     if (fresh !== false) lastActivity = Date.now();
     persistActivity();
+    try { runRentReminders(); } catch (e) { }
     if (!location.hash) location.hash = '#/dashboard';
     render();
   }

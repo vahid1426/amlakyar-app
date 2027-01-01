@@ -1051,6 +1051,19 @@
       (S.can('editOffice') ? '<div class="btn-row no-print mt"><button class="btn btn-ghost btn-sm" data-act="edit-districts">تعیین محله‌ها</button></div>' : '') +
       '</div>';
 
+    var rentOn = o.rentReminderOn !== false;
+    var rentDay = C.num(o.rentReminderDay) || 1;
+    var dayOpts = '';
+    for (var d = 1; d <= 28; d++) {
+      dayOpts += '<option value="' + d + '"' + (d === rentDay ? ' selected' : '') + '>روز ' + C.toFa(d) + '</option>';
+    }
+    html += '<div class="card"><div class="card-head"><h3>یادآور اجاره ماهانه</h3></div>' +
+      '<div class="checks"><label class="' + (rentOn ? 'on' : '') + '">' +
+      '<input type="checkbox" id="rentReminderOn"' + (rentOn ? ' checked' : '') + '> ساخت خودکار یادآور برای قراردادهای اجاره</label></div>' +
+      '<div class="field mt"><label for="rentReminderDay">روز ماه برای سررسید یادآور</label>' +
+      '<select id="rentReminderDay">' + dayOpts + '</select></div>' +
+      '<p class="muted" style="margin-bottom:0">ماهی یک بار برای هر اجاره‌نامهٔ فعال یک پیگیری «دریافت اجاره ماهانه» با سررسید همین روز ساخته می‌شود و در تقویم و پیگیری‌ها می‌آید؛ برای هر ماه فقط یک بار ساخته می‌شود.</p></div>';
+
     var lockV = (o.autoLockMin === undefined || o.autoLockMin === null) ? 1 : o.autoLockMin;
     html += '<div class="card"><div class="card-head"><h3>قفل خودکار</h3></div>' +
       '<div class="field"><label for="lockMin">پس از چند دقیقه بی‌کاری برنامه قفل شود؟</label>' +
@@ -1194,7 +1207,7 @@
 
     var byDay = {};
     S.all('activities').forEach(function (a) {
-      if (a.type !== 'بازدید' && a.type !== 'جلسه') return;
+      if (a.type !== 'بازدید' && a.type !== 'جلسه' && a.auto !== 'rent') return;
       if (!byDay[a.dueDate]) byDay[a.dueDate] = [];
       byDay[a.dueDate].push(a);
     });

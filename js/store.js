@@ -35,6 +35,8 @@
         salePct: 0.5,
         rentPct: 25,
         autoLockMin: 1,
+        rentReminderOn: true,
+        rentReminderDay: 1,
         smsNumber: '',
         districts: ['سعادت‌آباد', 'پونک', 'جنت‌آباد', 'نیاوران', 'ولنجک', 'شهرک غرب', 'تهرانپارس', 'یوسف‌آباد', 'لواسان']
       },
@@ -164,6 +166,8 @@
     if (!db.office) db.office = defaultDB().office;
     if (!Array.isArray(db.office.districts)) db.office.districts = defaultDB().office.districts;
     COLLS.forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
+    if (db.office.rentReminderOn === undefined) db.office.rentReminderOn = true;
+    if (!db.office.rentReminderDay) db.office.rentReminderDay = 1;
     db.properties.forEach(function (p) {
       if (!Array.isArray(p.sharedWith)) p.sharedWith = [];
       if (!p.visibility) p.visibility = 'شخصی';
