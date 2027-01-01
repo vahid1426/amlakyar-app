@@ -374,7 +374,10 @@
     var f = Filters.properties;
     var html = '<div class="page-head"><div><h1 class="page-title">فایل‌های ملکی</h1>' +
       '<p>مدیریت کامل فایل‌های فروش، رهن و اجاره</p></div>' +
-      '<button class="btn btn-primary" data-act="new-property">+ فایل جدید</button></div>';
+      '<div class="btn-row">' +
+      '<button class="btn btn-ghost" data-act="make-collection">لینک مجموعه</button>' +
+      '<button class="btn btn-primary" data-act="new-property">+ فایل جدید</button>' +
+      '</div></div>';
 
     html += '<div class="toolbar">' +
       '<input type="search" id="propSearch" placeholder="جستجو در کد فایل، محله، آدرس، مالک یا امکانات..." value="' + C.esc(f.q) + '">' +
@@ -612,6 +615,7 @@
       '<button class="btn btn-soft btn-sm" data-act="edit-client" data-id="' + c.id + '">ویرایش</button>' +
       (c.phone ? '<button class="btn btn-primary btn-sm" data-act="sms-client" data-id="' + c.id + '">ارسال پیامک</button>' : '') +
       '<button class="btn btn-ghost btn-sm" data-act="new-viewing" data-client="' + c.id + '">درخواست بازدید</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="client-collection" data-id="' + c.id + '">لینک مجموعه</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-task" data-client="' + c.id + '">ثبت پیگیری</button>' +
       '<button class="btn btn-ghost btn-sm" data-act="new-contract" data-client="' + c.id + '">ثبت قرارداد</button>' +
       (S.can('deleteData') ? '<button class="btn btn-danger btn-sm" data-act="delete-client" data-id="' + c.id + '">حذف</button>' : '') +

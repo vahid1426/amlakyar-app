@@ -759,6 +759,94 @@
     });
   }
 
+  /* ---------- collection link (چند فایل در یک لینک) ---------- */
+  function thumbOf(src, maxW) {
+    return new Promise(function (resolve) {
+      if (!src) return resolve('');
+      var img = new Image();
+      if (/^https?:/i.test(src)) img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, maxW / img.width);
+          var w = Math.max(1, Math.round(img.width * scale));
+          var h = Math.max(1, Math.round(img.height * scale));
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL('image/jpeg', 0.55));
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = function () { resolve(''); };
+      img.src = src;
+    });
+  }
+
+  function openCollectionBuilder(clientId) {
+    var props = S.all('properties').slice(0, 60);
+    if (!props.length) { UI.toast('فایلی برای انتخاب نیست', 'err'); return; }
+    var client = clientId ? S.find('clients', clientId) : null;
+    var presetIds = [];
+    if (client) {
+      presetIds = S.matchesForClient(client).slice(0, 6).map(function (m) { return m.property.id; });
+    }
+    var opts = props.map(function (p) {
+      return { value: p.id, label: p.code + ' — ' + p.type + ' ' + C.toFa(p.area) + 'م ' + p.district + ' — ' + C.priceLabel(p) };
+    });
+    UI.openForm({
+      title: 'ساخت لینک مجموعه',
+      subtitle: client
+        ? 'فایل‌های منطبق با «' + client.name + '» از قبل تیک خورده‌اند؛ هر کدام را خواستی کم یا اضافه کن.'
+        : 'چند فایل را انتخاب کن تا یک لینک عمومی «مجموعهٔ پیشنهادی» ساخته شود.',
+      fields: [{ name: 'ids', label: 'فایل‌ها', type: 'checks', options: opts, wide: true, help: 'لینک بدون نیاز به ورود باز می‌شود و همهٔ اطلاعات داخل خود لینک است.' }],
+      values: { ids: presetIds },
+      submitLabel: 'ساخت لینک',
+      onSubmit: function (data) {
+        if (!data.ids || !data.ids.length) { UI.toast('حداقل یک فایل انتخاب کن', 'err'); return false; }
+        buildCollectionLink(data.ids, client);
+      }
+    });
+  }
+
+  function buildCollectionLink(ids, client) {
+    var props = ids.map(function (id) { return S.find('properties', id); }).filter(Boolean).slice(0, 12);
+    if (!props.length) { UI.toast('فایلی انتخاب نشده است', 'err'); return; }
+    UI.toast('در حال ساخت لینک…');
+    Promise.all(props.map(function (p) {
+      return thumbOf((p.images || [])[0] || '', 420).then(function (thumb) {
+        return {
+          code: p.code, deal: p.deal, type: p.type, district: p.district,
+          area: p.area, rooms: p.rooms,
+          price: C.num(p.price), deposit: C.num(p.deposit), rent: C.num(p.rent),
+          note: String(p.note || '').slice(0, 120), photo: thumb
+        };
+      });
+    })).then(function (items) {
+      var o = S.db.office || {};
+      var me = S.me() || {};
+      var payload = function (withPhotos) {
+        return {
+          title: client ? ('فایل‌های پیشنهادی برای ' + client.name) : 'فایل‌های پیشنهادی',
+          office: o.name || '', officePhone: o.phone || '',
+          agent: me.name || '', agentPhone: me.phone || '',
+          items: items.map(function (it) { return withPhotos ? it : Object.assign({}, it, { photo: '' }); }),
+          stamp: C.todayISO()
+        };
+      };
+      var base = location.href.split('#')[0].replace(/index\.html$/, '');
+      var link = base + 'collection.html#d=' + b64(JSON.stringify(payload(true)));
+      if (link.length > 60000) link = base + 'collection.html#d=' + b64(JSON.stringify(payload(false)));
+      UI.sheetMessage({
+        title: 'لینک مجموعه آماده شد',
+        html: '<div class="muted">' + C.toFa(items.length) + ' فایل در این مجموعه است. لینک را برای مشتری بفرست؛ بدون ورود باز می‌شود.</div>' +
+          '<textarea readonly style="width:100%;min-height:96px;margin-top:8px;direction:ltr;font-size:11px">' + C.esc(link) + '</textarea>' +
+          '<div class="mt"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + C.esc(link) + '">پیش‌نمایش صفحه</a></div>',
+        okLabel: 'کپی لینک',
+        cancelLabel: 'بستن',
+        onOk: function () { UI.copyText(link); }
+      });
+    });
+  }
+
   /* ---------- payroll as expense ---------- */
   function payrollExpense() {
     var month = C.monthKey(C.todayISO());
@@ -1081,6 +1169,8 @@
 
       /* share link & sms */
       case 'share-link': sharePropertyLink(id); break;
+      case 'make-collection': openCollectionBuilder(null); break;
+      case 'client-collection': openCollectionBuilder(id); break;
       case 'sms-client':
         var sc = S.find('clients', id);
         if (sc) openSms(sc.phone, clientSmsText(sc));
