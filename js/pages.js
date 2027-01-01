@@ -9,7 +9,8 @@
     contracts: { q: '', status: '' },
     finance: { kind: '', status: '' },
     tasks: { show: 'open' },
-    calendar: { weekStart: '', selected: '' }
+    calendar: { weekStart: '', selected: '' },
+    cheques: { tab: 'in' }
   };
 
   /* ---------- shared helpers ---------- */
@@ -1192,6 +1193,88 @@
     return html;
   }
 
+  /* ---------- cheques & due dates ---------- */
+  function chequeRows() {
+    return S.rawAll('transactions').filter(function (t) {
+      return t.kind === 'چک دریافتی' || t.kind === 'چک پرداختی';
+    }).map(function (t) {
+      var due = t.dueDate || t.date || '';
+      var pending = t.status !== 'تسویه';
+      var diff = due ? C.daysDiff(due) : null;
+      var state = !pending ? 'settled' : (diff !== null && diff < 0 ? 'late' : (diff !== null && diff <= 7 ? 'soon' : 'ok'));
+      return { t: t, due: due, kind: t.kind === 'چک دریافتی' ? 'in' : 'out', pending: pending, state: state };
+    }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); });
+  }
+
+  function chequeRow(r) {
+    var t = r.t;
+    var badge = r.state === 'settled' ? 'done' : r.state === 'late' ? 'hot' : r.state === 'soon' ? 'reserve' : 'archive';
+    var label = r.state === 'settled' ? 'تسویه شده' : r.state === 'late' ? 'گذشته' : r.state === 'soon' ? 'نزدیک' : 'در انتظار';
+    return '<div class="cheque-row ' + r.state + '">' +
+      '<div class="cheque-main">' +
+      '<div class="row-title">' + C.esc(t.title || '') + ' <span class="badge ' + badge + '">' + label + '</span></div>' +
+      '<div class="row-sub">سررسید ' + C.faDate(r.due) + ' (' + C.relDay(r.due) + ')' + (t.category ? ' • ' + C.esc(t.category) : '') + '</div>' +
+      '</div>' +
+      '<div class="cheque-side">' +
+      '<div class="row-price" style="color:' + (r.kind === 'in' ? 'var(--ok)' : 'var(--danger)') + '">' + C.money(t.amount) + '</div>' +
+      (r.pending ? '<button class="btn btn-soft btn-sm no-print" data-act="cheque-settle" data-id="' + t.id + '">تسویه شد</button>' : '') +
+      '</div></div>';
+  }
+
+  function cheques() {
+    var tab = Filters.cheques.tab || 'in';
+    var rows = chequeRows();
+    var today = C.todayISO();
+    var month = C.monthKey(today);
+    var weekEnd = C.addDaysISO(today, 7);
+
+    var sumIn = 0, sumOut = 0, sumWeek = 0;
+    rows.forEach(function (r) {
+      if (C.monthKey(r.due || r.t.date) === month) {
+        if (r.kind === 'in') sumIn += C.num(r.t.amount);
+        else sumOut += C.num(r.t.amount);
+      }
+      if (r.pending && r.due >= today && r.due <= weekEnd) sumWeek += C.num(r.t.amount);
+    });
+
+    var html = '<div class="page-head"><div><h1 class="page-title">چک‌ها و سررسیدها</h1>' +
+      '<p>چک‌های دریافتی و پرداختی به ترتیب سررسید</p></div></div>';
+
+    html += '<div class="kpis">' +
+      kpi('دریافتی این ماه', C.shortMoney(sumIn), 'تومان', 'alt') +
+      kpi('پرداختی این ماه', C.shortMoney(sumOut), 'تومان', 'red') +
+      kpi('سررسید ۷ روز آینده', C.shortMoney(sumWeek), 'تومان', 'blue') +
+      '</div>';
+
+    html += '<div class="tabs">' +
+      '<button class="tab' + (tab === 'in' ? ' on' : '') + '" data-act="cheque-tab" data-tab="in">دریافتی</button>' +
+      '<button class="tab' + (tab === 'out' ? ' on' : '') + '" data-act="cheque-tab" data-tab="out">پرداختی</button>' +
+      '</div>';
+
+    var list = rows.filter(function (r) { return r.kind === tab; });
+
+    if (!list.length) {
+      html += '<div class="card">' + emptyBox('🧾', tab === 'in' ? 'چک دریافتی ثبت نشده است' : 'چک پرداختی ثبت نشده است', '') + '</div>';
+    } else {
+      var byMonth = {};
+      list.forEach(function (r) {
+        var key = C.monthKey(r.due || r.t.date);
+        if (!byMonth[key]) byMonth[key] = [];
+        byMonth[key].push(r);
+      });
+      Object.keys(byMonth).sort().forEach(function (key) {
+        var items = byMonth[key];
+        var sum = items.reduce(function (a, r) { return a + C.num(r.t.amount); }, 0);
+        html += '<div class="section-title"><h3>' + C.monthLabel(key) + '</h3>' +
+          '<span class="chip solid">جمع ماه: ' + C.money(sum) + '</span></div>';
+        html += '<div class="list">' + items.map(chequeRow).join('') + '</div>';
+      });
+    }
+
+    html += '<button class="fab" data-act="new-cheque" data-kind="' + (tab === 'in' ? 'چک دریافتی' : 'چک پرداختی') + '">+ ثبت چک جدید</button>';
+    return html;
+  }
+
   /* ---------- weekly calendar (تقویم بازدیدها و جلسه‌ها) ---------- */
   function weekStartOf(iso) {
     var idx = (C.parseISO(iso).getDay() + 1) % 7; /* 0 = شنبه */
@@ -1508,7 +1591,7 @@
     dashboard: dashboard, properties: properties, propertyDetail: propertyDetail, clients: clients,
     clientDetail: clientDetail, contracts: contracts, contractDetail: contractDetail, finance: finance,
     tasks: tasks, team: team, tools: tools, settings: settings, pipeline: pipeline, tickets: tickets,
-    calendar: calendar, weekStartOf: weekStartOf, reports: reports, exportCSV: exportCSV, notFound: notFound,
+    calendar: calendar, weekStartOf: weekStartOf, cheques: cheques, reports: reports, exportCSV: exportCSV, notFound: notFound,
     renderPropertyList: renderPropertyList, renderClientList: renderClientList,
     renderContractList: renderContractList, renderTxnList: renderTxnList,
     propertyFields: propertyFields, clientFields: clientFields, activityFields: activityFields,

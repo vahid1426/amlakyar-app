@@ -10,6 +10,7 @@
     { page: 'pipeline', label: 'مسیر فروش', icon: '🧭' },
     { page: 'contracts', label: 'قراردادها', icon: '📄' },
     { page: 'finance', label: 'مالی', icon: '💼', perm: 'viewFinance' },
+    { page: 'cheques', label: 'چک‌ها', icon: '🧾', perm: 'viewFinance' },
     { page: 'tasks', label: 'پیگیری‌ها', icon: '✅' },
     { page: 'calendar', label: 'تقویم', icon: '🗓' },
     { page: 'tickets', label: 'تیکت‌ها', icon: '🎫' },
@@ -89,6 +90,7 @@
       case 'contracts': html = P.contracts(); break;
       case 'contract': html = P.contractDetail(r.id); break;
       case 'finance': html = P.finance(); break;
+      case 'cheques': html = P.cheques(); break;
       case 'tasks': html = P.tasks(); break;
       case 'calendar': html = P.calendar(); break;
       case 'pipeline': html = P.pipeline(); break;
@@ -110,7 +112,7 @@
   /* ---------- access guard ---------- */
   function allowed(page) {
     if (page === 'team') return S.can('manageUsers');
-    if (page === 'finance' || page === 'reports') return S.can('viewFinance');
+    if (page === 'finance' || page === 'reports' || page === 'cheques') return S.can('viewFinance');
     return true;
   }
 
@@ -1052,6 +1054,22 @@
 
       /* finance */
       case 'new-txn': UI.closeSheet(); openTxnForm(null); break;
+      case 'new-cheque':
+        openTxnForm(null, {
+          kind: el.getAttribute('data-kind') || 'چک دریافتی',
+          status: 'در انتظار',
+          date: C.todayISO()
+        });
+        break;
+      case 'cheque-tab':
+        F.cheques.tab = el.getAttribute('data-tab') || 'in';
+        render();
+        break;
+      case 'cheque-settle':
+        S.upsert('transactions', { id: id, status: 'تسویه' });
+        UI.toast('چک تسویه شد', 'ok');
+        render();
+        break;
       case 'edit-txn': openTxnForm(id); break;
       case 'toggle-txn':
         var tx = S.find('transactions', id);

@@ -364,6 +364,34 @@ h1, h2, h3, h4 { margin: 0; font-weight: 700; }
 .story-templates { justify-content: center; margin-top: 10px; }
 .story-templates .chip { cursor: pointer; font-family: inherit; }
 
+/* ---------- cheques page ---------- */
+.tabs { display: flex; gap: 8px; margin: 14px 0 6px; }
+.tab {
+  flex: 1; padding: 10px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); font-family: inherit;
+  font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.tab.on { background: var(--brand-soft); border-color: #bfe3de; color: var(--brand-ink); }
+.cheque-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-right: 4px solid var(--line); border-radius: var(--radius);
+  padding: 12px; box-shadow: var(--shadow);
+}
+.cheque-row.soon { border-right-color: var(--warn); }
+.cheque-row.late { border-right-color: var(--danger); }
+.cheque-row.settled { border-right-color: var(--ok); opacity: .82; }
+.cheque-main { flex: 1; min-width: 0; }
+.cheque-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.fab {
+  position: fixed; bottom: 22px; left: 18px; z-index: 45;
+  padding: 13px 20px; border-radius: 999px; border: 0; cursor: pointer;
+  background: linear-gradient(135deg, var(--brand), #16a394); color: #fff;
+  font-family: inherit; font-weight: 700; font-size: 13.5px;
+  box-shadow: 0 12px 28px rgba(10, 60, 55, .35);
+}
+@media (min-width: 980px) { .fab { left: 26px; } }
+
 /* ---------- Jalali date field & picker ---------- */
 .jdate { display: flex; gap: 6px; align-items: center; }
 .jdate input { flex: 1; min-width: 0; direction: rtl; text-align: right; }
