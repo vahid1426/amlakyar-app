@@ -1185,6 +1185,10 @@
         P.exportCSV(el.getAttribute('data-type'));
         break;
 
+      /* print */
+      case 'print-properties': P.printList('properties'); break;
+      case 'print-clients': P.printList('clients'); break;
+
       /* share link & sms */
       case 'share-link': sharePropertyLink(id); break;
       case 'make-collection': openCollectionBuilder(null); break;

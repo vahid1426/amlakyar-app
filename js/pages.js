@@ -376,6 +376,7 @@
     var html = '<div class="page-head"><div><h1 class="page-title">فایل‌های ملکی</h1>' +
       '<p>مدیریت کامل فایل‌های فروش، رهن و اجاره</p></div>' +
       '<div class="btn-row">' +
+      '<button class="btn btn-ghost" data-act="print-properties">چاپ فهرست</button>' +
       '<button class="btn btn-ghost" data-act="make-collection">لینک مجموعه</button>' +
       '<button class="btn btn-primary" data-act="new-property">+ فایل جدید</button>' +
       '</div></div>';
@@ -572,7 +573,10 @@
     var f = Filters.clients;
     var html = '<div class="page-head"><div><h1 class="page-title">متقاضیان</h1>' +
       '<p>ثبت درخواست مشتریان و تطبیق هوشمند با فایل‌ها</p></div>' +
-      '<button class="btn btn-primary" data-act="new-client">+ متقاضی جدید</button></div>';
+      '<div class="btn-row">' +
+      '<button class="btn btn-ghost" data-act="print-clients">چاپ فهرست</button>' +
+      '<button class="btn btn-primary" data-act="new-client">+ متقاضی جدید</button>' +
+      '</div></div>';
 
     html += '<div class="toolbar">' +
       '<input type="search" id="clientSearch" placeholder="جستجو در نام، تلفن، منطقه یا توضیحات..." value="' + C.esc(f.q) + '">' +
@@ -1193,6 +1197,73 @@
     return html;
   }
 
+  /* ---------- print list ---------- */
+  function printList(type) {
+    var o = S.db.office || {};
+    var today = C.todayISO();
+    var title = type === 'properties' ? 'فهرست فایل‌های ملکی' : 'فهرست متقاضیان';
+    var head = [];
+    var rows = [];
+
+    if (type === 'properties') {
+      head = ['کد', 'معامله', 'نوع ملک', 'محله', 'متراژ', 'اتاق', 'قیمت', 'مالک', 'تلفن مالک', 'مشاور', 'وضعیت'];
+      filteredProperties().forEach(function (p) {
+        rows.push([
+          p.code, p.deal, p.type, p.district, C.toFa(p.area),
+          p.rooms ? C.toFa(p.rooms) : '—', C.priceLabel(p),
+          p.ownerName || '—', p.ownerPhone || '—', agentName(p.agentId), p.status
+        ]);
+      });
+    } else {
+      head = ['کد', 'نام', 'تلفن', 'نوع', 'درخواست', 'وضعیت', 'مناطق / بودجه', 'منبع', 'مشاور'];
+      filteredClients().forEach(function (c) {
+        var need = [];
+        if ((c.districts || []).length) need.push(c.districts.join('، '));
+        if (C.num(c.budgetMax)) need.push('تا ' + C.shortMoney(c.budgetMax));
+        if (C.num(c.depositMax)) need.push('ودیعه تا ' + C.shortMoney(c.depositMax));
+        rows.push([
+          c.code, c.name, c.phone || '—', c.kind, c.deal, c.status,
+          need.join(' • ') || '—', c.source || '—', agentName(c.agentId)
+        ]);
+      });
+    }
+
+    var html = '<div class="psheet">' +
+      '<div class="ps-head">' +
+      '<div><div class="ps-title">' + C.esc(title) + '</div>' +
+      '<div class="ps-sub">' + C.esc(o.name || 'املاک') + (o.phone ? ' — ' + C.esc(o.phone) : '') + '</div></div>' +
+      '<div class="ps-date">تاریخ چاپ: ' + C.faDateLong(today) + '<br>تعداد: ' + C.toFa(rows.length) + '</div>' +
+      '</div>' +
+      '<table class="ps-table"><thead><tr>' +
+      head.map(function (h) { return '<th>' + C.esc(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+      (rows.length
+        ? rows.map(function (r) {
+          return '<tr>' + r.map(function (c) { return '<td>' + C.esc(c) + '</td>'; }).join('') + '</tr>';
+        }).join('')
+        : '<tr><td colspan="' + head.length + '">موردی برای چاپ نیست</td></tr>') +
+      '</tbody></table>' +
+      '<div class="ps-foot">' + C.esc(o.name || '') + ' — تهیه‌شده با سامانهٔ املاک‌یار</div>' +
+      '</div>';
+
+    var old = document.getElementById('printSheet');
+    if (old) old.parentNode.removeChild(old);
+    var box = document.createElement('div');
+    box.id = 'printSheet';
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    document.body.classList.add('printing');
+
+    var cleanup = function () {
+      document.body.classList.remove('printing');
+      var el = document.getElementById('printSheet');
+      if (el) el.remove();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(function () { window.print(); }, 60);
+  }
+
   /* ---------- cheques & due dates ---------- */
   function chequeRows() {
     return S.rawAll('transactions').filter(function (t) {
@@ -1591,7 +1662,7 @@
     dashboard: dashboard, properties: properties, propertyDetail: propertyDetail, clients: clients,
     clientDetail: clientDetail, contracts: contracts, contractDetail: contractDetail, finance: finance,
     tasks: tasks, team: team, tools: tools, settings: settings, pipeline: pipeline, tickets: tickets,
-    calendar: calendar, weekStartOf: weekStartOf, cheques: cheques, reports: reports, exportCSV: exportCSV, notFound: notFound,
+    calendar: calendar, weekStartOf: weekStartOf, cheques: cheques, printList: printList, reports: reports, exportCSV: exportCSV, notFound: notFound,
     renderPropertyList: renderPropertyList, renderClientList: renderClientList,
     renderContractList: renderContractList, renderTxnList: renderTxnList,
     propertyFields: propertyFields, clientFields: clientFields, activityFields: activityFields,

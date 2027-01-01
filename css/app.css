@@ -455,3 +455,25 @@ hr.sep { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
   .view { padding: 0; max-width: none; }
   .card { box-shadow: none; border: none; padding: 0; }
 }
+
+
+/* ---------- printable list ---------- */
+#printSheet { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body.printing > .app,
+  body.printing > #modalRoot,
+  body.printing > #authRoot,
+  body.printing > #toastRoot { display: none !important; }
+  body.printing #printSheet { display: block !important; }
+  .psheet { font-family: 'Vazirmatn', Tahoma, sans-serif; color: #111; }
+  .ps-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+  .ps-title { font-size: 16pt; font-weight: 700; }
+  .ps-sub { font-size: 10pt; color: #444; }
+  .ps-date { font-size: 10pt; text-align: left; line-height: 1.7; }
+  .ps-table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .ps-table th, .ps-table td { border: 1px solid #8a8a8a; padding: 4px 6px; text-align: right; vertical-align: top; }
+  .ps-table th { background: #ececec; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
+  .ps-table tr { page-break-inside: avoid; break-inside: avoid; }
+  .ps-foot { margin-top: 10px; text-align: center; font-size: 8.5pt; color: #666; }
+}
