@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08202a">
+  <title>نمایشگاه املاک | فایل‌های ویژه</title>
+  <meta name="description" content="فایل‌های ویژهٔ فروش، رهن و اجاره با عکس، قیمت و مشخصات کامل">
+  <link rel="stylesheet" href="css/showcase.css">
+</head>
+<body>
+  <header class="sc-top">
+    <a class="sc-brand" href="showcase.html">
+      <span class="sc-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round">
+          <path d="M3 11 12 4l9 7"></path><path d="M5.5 10.5V20h13v-9.5"></path><path d="M10 20v-5h4v5"></path>
+        </svg>
+      </span>
+      <span id="scOffice">املاک‌یار</span>
+    </a>
+    <nav class="sc-nav">
+      <a href="#listings">فایل‌ها</a>
+      <a href="#featured">ویژه‌ها</a>
+      <a href="#contact">تماس</a>
+      <a href="index.html">سامانه مدیریت</a>
+    </nav>
+    <a class="sc-top-phone" id="scTopPhone" href="tel:">تماس</a>
+  </header>
+
+  <section class="sc-hero">
+    <div class="sc-hero-inner">
+      <span class="sc-eyebrow">✦ املاک لوکس و ویژه</span>
+      <h1 class="sc-title">خانه‌ای که <span>دوست داری</span>، همین نزدیکی است</h1>
+      <p class="sc-sub">فایل‌های ویژهٔ فروش، رهن و اجاره با عکس، قیمت و مشخصات کامل — انتخاب کن، تماس بگیر، بازدید بگذار.</p>
+      <div class="sc-stats">
+        <div class="sc-stat"><b id="stTotal">۰</b><span>فایل فعال</span></div>
+        <div class="sc-stat"><b id="stSale">۰</b><span>فایل فروش</span></div>
+        <div class="sc-stat"><b id="stRent">۰</b><span>رهن و اجاره</span></div>
+        <div class="sc-stat"><b id="stDistricts">۰</b><span>محله</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sc-search">
+    <div class="sc-search-card">
+      <div class="sc-field">
+        <label for="fDeal">نوع معامله</label>
+        <select id="fDeal"><option value="">همه</option></select>
+      </div>
+      <div class="sc-field">
+        <label for="fType">نوع ملک</label>
+        <select id="fType"><option value="">همه</option></select>
+      </div>
+      <div class="sc-field">
+        <label for="fDistrict">محله</label>
+        <select id="fDistrict"><option value="">همه</option></select>
+      </div>
+      <div class="sc-field">
+        <label for="fMax">حداکثر قیمت (تومان)</label>
+        <input id="fMax" inputmode="numeric" placeholder="مثلاً ۱۵ میلیارد">
+      </div>
+    </div>
+  </section>
+
+  <section class="sc-wrap" id="featured">
+    <div class="sc-head">
+      <div>
+        <h2>فایل‌های ویژه</h2>
+        <p>گران‌ترین و چشم‌نوازترین فایل‌های منتخب</p>
+      </div>
+    </div>
+    <div class="sc-rail" id="rail"></div>
+  </section>
+
+  <section class="sc-wrap" id="listings">
+    <div class="sc-head">
+      <div>
+        <h2>همهٔ فایل‌ها</h2>
+        <p>فیلتر کن و بهترین را انتخاب کن</p>
+      </div>
+      <span class="sc-count" id="count"></span>
+    </div>
+    <div class="sc-grid" id="grid"></div>
+  </section>
+
+  <footer class="sc-footer" id="contact">
+    <div class="sc-footer-inner">
+      <div>
+        <b id="ftOffice">املاک‌یار</b><br>
+        <span id="ftPhone"></span>
+      </div>
+      <div>
+        ثبت فایل توسط خود مالک در ربات تلگرام ما<br>
+        <a href="index.html">ورود به سامانهٔ مدیریت املاک</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="modalRoot"></div>
+  <script src="js/showcase.js"></script>
+</body>
+</html>

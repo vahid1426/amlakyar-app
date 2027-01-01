@@ -777,7 +777,8 @@ const server = http.createServer(async (req, res) => {
         mode: webhookActive ? 'webhook' : 'polling',
         store: (REDIS_URL && REDIS_TOKEN) ? 'redis' : 'memory',
         publicUrl: PUBLIC_URL, self: selfBase || null,
-        webhook: meta.webhookUrl || null
+        webhook: meta.webhookUrl || null,
+        office: { name: OFFICE_NAME, phone: OFFICE_PHONE }
       });
     }
     if (p === '/api/properties') {
@@ -791,7 +792,7 @@ const server = http.createServer(async (req, res) => {
           tgUser: [x.sender, x.username ? '@' + x.username : ''].filter(Boolean).join(' '),
           photos: (x.photos || []).map(f => '/api/photo?f=' + encodeURIComponent(f))
         }));
-        return json(res, 200, { ok: true, items });
+        return json(res, 200, { ok: true, items, office: { name: OFFICE_NAME, phone: OFFICE_PHONE } });
       } catch (e) {
         return json(res, 500, { ok: false, error: e.message });
       }

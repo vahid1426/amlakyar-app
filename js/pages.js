@@ -1067,7 +1067,8 @@
       kv('نام کاربری ربات', o.botUsername ? '<a class="ltr" target="_blank" rel="noopener" href="https://t.me/' + C.esc(String(o.botUsername).replace(/^@/, '')) + '">@' + C.esc(String(o.botUsername).replace(/^@/, '')) + '</a>' : '—') +
       kv('آدرس سرور ربات', o.botApiBase ? '<span class="ltr">' + C.esc(o.botApiBase) + '</span>' : '—') +
       '</div>' +
-      (o.botApiBase ? '<div class="btn-row no-print mt"><button class="btn btn-primary btn-sm" data-act="import-bot">دریافت فایل‌های جدید از ربات</button></div>' : '') +
+      (o.botApiBase ? '<div class="btn-row no-print mt"><button class="btn btn-primary btn-sm" data-act="import-bot">دریافت فایل‌های جدید از ربات</button>' +
+        '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + C.esc(String(o.botApiBase).replace(/\/+$/, '') + '/showcase.html') + '">دیدن صفحهٔ نمایشگاه</a></div>' : '') +
       '<p class="muted" style="margin-bottom:0">مردم فایل ملک خود را در ربات تلگرام ثبت می‌کنند؛ پس از تأیید، با این دکمه وارد سامانه می‌شوند.</p></div>';
 
     html += '<div class="card"><div class="card-head"><h3>پشتیبان‌گیری و بازیابی</h3></div>' +
